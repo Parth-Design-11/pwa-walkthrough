@@ -1,0 +1,212 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 97%;
+    --foreground: 220 30% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 30% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 30% 15%;
+
+    --primary: 222 72% 55%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 20% 95%;
+    --secondary-foreground: 220 30% 15%;
+
+    --muted: 210 15% 93%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 222 72% 55%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 70% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --warning: 40 90% 55%;
+    --warning-foreground: 30 80% 20%;
+
+    --success: 152 60% 42%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 222 72% 55%;
+
+    --radius: 1rem;
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+
+    /* Custom tokens */
+    --hero-gradient: hsl(222 72% 55%);
+    --card-header-gradient: hsl(222 72% 55%);
+    --chip-active: 222 72% 55%;
+    --brand-primary: 222 72% 55%;
+    --brand-primary-dark: 228 70% 45%;
+    --frosted-bg: rgba(255, 255, 255, 0.82);
+    --frosted-border: rgba(255, 255, 255, 0.5);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.05), 0 4px 12px rgba(0,0,0,0.03), 0 12px 24px rgba(0,0,0,0.02);
+    --shadow-elevated: 0 8px 30px rgba(0,0,0,0.06);
+    --vault-bezier: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-display: 'Inter', system-ui, sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+  }
+
+  /* Jio brand - deep blue #0A2885 */
+  :root[data-brand="jio"] {
+    --hero-gradient: hsl(228 85% 28%);
+    --card-header-gradient: hsl(228 85% 28%);
+    --chip-active: 228 85% 28%;
+    --brand-primary: 228 85% 28%;
+    --brand-primary-dark: 228 90% 22%;
+    --primary: 228 85% 28%;
+    --ring: 228 85% 28%;
+    --accent: 228 85% 28%;
+  }
+
+  /* Airtel brand - red #ED1C24 */
+  :root[data-brand="airtel"] {
+    --hero-gradient: hsl(357 86% 52%);
+    --card-header-gradient: linear-gradient(135deg, hsl(0 0% 12%), hsl(0 0% 22%));
+    --chip-active: 0 0% 15%;
+    --brand-primary: 357 86% 52%;
+    --brand-primary-dark: 357 90% 42%;
+    --primary: 357 86% 52%;
+    --ring: 357 86% 52%;
+    --accent: 357 86% 52%;
+  }
+
+  /* VI brand - crimson red #E60000 */
+  :root[data-brand="vi"] {
+    --hero-gradient: hsl(0 100% 45%);
+    --card-header-gradient: hsl(45 100% 50%);
+    --card-header-foreground: 0 0% 20%;
+    --chip-active: 0 100% 45%;
+    --brand-primary: 0 100% 45%;
+    --brand-primary-dark: 0 100% 38%;
+    --primary: 0 100% 45%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 0 100% 45%;
+    --accent: 0 100% 45%;
+  }
+
+  /* Generic brand - neutral blue */
+  :root[data-brand="generic"] {
+    --hero-gradient: hsl(222 72% 55%);
+    --card-header-gradient: hsl(222 72% 55%);
+    --chip-active: 222 72% 55%;
+    --brand-primary: 222 72% 55%;
+    --brand-primary-dark: 228 70% 45%;
+    --primary: 222 72% 55%;
+    --ring: 222 72% 55%;
+    --accent: 222 72% 55%;
+  }
+
+  .dark {
+    --background: 222 50% 6%;
+    --foreground: 210 40% 95%;
+    --card: 222 40% 10%;
+    --card-foreground: 210 40% 95%;
+    --popover: 222 40% 10%;
+    --popover-foreground: 210 40% 95%;
+    --primary: 150 60% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 30% 16%;
+    --secondary-foreground: 210 40% 95%;
+    --muted: 220 25% 16%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 220 60% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62% 35%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 25% 18%;
+    --input: 220 25% 18%;
+    --ring: 150 60% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .frosted-surface {
+    background: var(--frosted-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--frosted-border);
+    box-shadow: var(--shadow-card);
+  }
+  .hero-gradient {
+    background: var(--hero-gradient);
+  }
+  .card-header-gradient {
+    background: var(--card-header-gradient);
+    --_header-fg: var(--card-header-foreground, var(--primary-foreground));
+  }
+  .card-header-text {
+    color: hsl(var(--_header-fg));
+  }
+  .card-header-text-muted {
+    color: hsl(var(--_header-fg) / 0.7);
+  }
+  .shadow-card {
+    box-shadow: var(--shadow-card);
+  }
+  .shadow-elevated {
+    box-shadow: var(--shadow-elevated);
+  }
+  .font-display {
+    font-family: var(--font-display);
+  }
+  .font-body {
+    font-family: var(--font-body);
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .status-active {
+    @apply bg-green-500/10 text-green-600;
+  }
+  .status-pending {
+    @apply bg-amber-500/10 text-amber-600;
+  }
+  .status-expiring {
+    @apply bg-orange-500/10 text-orange-500;
+  }
+  .status-revoked {
+    @apply bg-red-500/10 text-red-600;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}

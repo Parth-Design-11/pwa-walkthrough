@@ -1,0 +1,1 @@
+UPDATE user_consents SET valid_till = to_char((now() + interval '365 days'), 'Mon DD, YYYY') WHERE id = 'd00a4305-26ba-46af-b31b-1462b6d396da';
