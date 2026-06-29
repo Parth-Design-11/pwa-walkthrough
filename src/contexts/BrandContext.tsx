@@ -1,44 +1,67 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+'use client'
 
-export type Brand = 'jio' | 'airtel' | 'vi' | 'generic';
+import { createContext, useContext, useState, useLayoutEffect, useCallback, useMemo, ReactNode } from 'react'
 
-const BRANDS: Brand[] = ['jio', 'airtel', 'vi', 'generic'];
+export type Brand = 'jio' | 'airtel' | 'vi' | 'generic'
+
+const BRANDS: Brand[] = ['jio', 'airtel', 'vi', 'generic']
 
 interface BrandContextType {
-  brand: Brand;
-  cycleBrand: () => void;
-  setBrand: (b: Brand) => void;
+  brand: Brand
+  cycleBrand: () => void
+  setBrand: (b: Brand) => void
 }
 
 const BrandContext = createContext<BrandContextType>({
-  brand: 'jio',
+  brand: 'airtel',
   cycleBrand: () => {},
   setBrand: () => {},
-});
+})
 
 export function useBrand() {
-  return useContext(BrandContext);
+  return useContext(BrandContext)
 }
 
-export function BrandProvider({ children }: { children: ReactNode }) {
-  const [brand, setBrand] = useState<Brand>(() => {
-    return (localStorage.getItem('brand') as Brand) || 'airtel';
-  });
+function readBrandFromDom(): Brand {
+  if (typeof document === 'undefined') return 'airtel'
+  const attr = document.documentElement.dataset.brand
+  if (attr && BRANDS.includes(attr as Brand)) return attr as Brand
+  try {
+    const stored = localStorage.getItem('brand') as Brand | null
+    if (stored && BRANDS.includes(stored)) return stored
+  } catch {
+    // ignore
+  }
+  return 'airtel'
+}
 
-  const cycleBrand = () => {
-    const idx = BRANDS.indexOf(brand);
-    const next = BRANDS[(idx + 1) % BRANDS.length];
-    setBrand(next);
-  };
+export function BrandProvider({ children }: Readonly<{ children: ReactNode }>) {
+  const [brand, setBrand] = useState<Brand>(() => readBrandFromDom())
 
-  useEffect(() => {
-    localStorage.setItem('brand', brand);
-    document.documentElement.setAttribute('data-brand', brand);
-  }, [brand]);
+  useLayoutEffect(() => {
+    setBrand(readBrandFromDom())
+  }, [])
+
+  const cycleBrand = useCallback(() => {
+    setBrand((current) => {
+      const idx = BRANDS.indexOf(current)
+      return BRANDS[(idx + 1) % BRANDS.length]
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    localStorage.setItem('brand', brand)
+    document.documentElement.dataset.brand = brand
+  }, [brand])
+
+  const value = useMemo(
+    () => ({ brand, cycleBrand, setBrand }),
+    [brand, cycleBrand],
+  )
 
   return (
-    <BrandContext.Provider value={{ brand, cycleBrand, setBrand }}>
+    <BrandContext.Provider value={value}>
       {children}
     </BrandContext.Provider>
-  );
+  )
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, MessageSquare, Phone, MessageCircle, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Check, MessageSquare, Phone, MessageCircle, ShieldCheck, ShieldOff, type LucideIcon } from 'lucide-react';
 
 const REVOKE_REASONS = [
   'I receive too many messages or calls',
@@ -8,7 +8,7 @@ const REVOKE_REASONS = [
   "I don't recall giving this consent",
 ];
 
-const CHANNEL_ICONS: Record<string, any> = {
+const CHANNEL_ICONS: Record<string, LucideIcon> = {
   SMS: MessageSquare,
   Voice: Phone,
   RCS: MessageCircle,
@@ -29,11 +29,44 @@ interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
+function getCanConfirm(
+  showReasons: boolean,
+  showChannels: boolean,
+  selectedReason: string | null,
+  isOther: boolean,
+  otherText: string,
+  selectedChannels: string[],
+): boolean {
+  if (showReasons) {
+    return selectedReason !== null && (!isOther || otherText.trim().length > 0);
+  }
+  if (showChannels) {
+    return selectedChannels.length > 0;
+  }
+  return true;
+}
+
+function getVariantIconBg(variant: ConfirmDialogProps['variant']): string {
+  if (variant === 'destructive') return 'bg-destructive/10';
+  if (variant === 'success') return 'bg-success/10';
+  return 'bg-accent/10';
+}
+
+function getConfirmButtonClasses(variant: ConfirmDialogProps['variant']): string {
+  if (variant === 'destructive') {
+    return 'bg-destructive text-destructive-foreground hover:bg-destructive/90';
+  }
+  if (variant === 'success') {
+    return 'bg-success text-success-foreground';
+  }
+  return 'bg-primary text-primary-foreground hover:bg-primary/90';
+}
+
 export default function ConfirmDialog({
   open, title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
   variant = 'default', showReasons = false, showChannels = false,
   availableChannels = [], onConfirm, onCancel,
-}: ConfirmDialogProps) {
+}: Readonly<ConfirmDialogProps>) {
   const [selectedReason, setSelectedReason] = useState<string | null>(null);
   const [otherText, setOtherText] = useState('');
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
@@ -45,11 +78,14 @@ export default function ConfirmDialog({
     }
   }, [open, showChannels, availableChannels]);
 
-  const canConfirm = showReasons
-    ? selectedReason !== null && (!isOther || otherText.trim().length > 0)
-    : showChannels
-    ? selectedChannels.length > 0
-    : true;
+  const canConfirm = getCanConfirm(
+    showReasons,
+    showChannels,
+    selectedReason,
+    isOther,
+    otherText,
+    selectedChannels,
+  );
 
   const handleConfirm = () => {
     const reason = isOther ? otherText.trim() : selectedReason ?? undefined;
@@ -81,7 +117,12 @@ export default function ConfirmDialog({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
-          <div className="absolute inset-0 bg-foreground/20 backdrop-blur-sm" onClick={handleCancel} />
+          <button
+            type="button"
+            className="absolute inset-0 bg-foreground/20 backdrop-blur-sm"
+            onClick={handleCancel}
+            aria-label="Close dialog"
+          />
           <motion.div
             className="relative bg-card rounded-2xl p-6 shadow-elevated max-w-sm w-full"
             initial={{ scale: 0.9, opacity: 0 }}
@@ -90,9 +131,7 @@ export default function ConfirmDialog({
           >
             {/* Centered icon header */}
             <div className="text-center mb-4">
-              <div className={`mx-auto h-14 w-14 rounded-full flex items-center justify-center mb-3 ${
-                variant === 'destructive' ? 'bg-destructive/10' : variant === 'success' ? 'bg-success/10' : 'bg-accent/10'
-              }`}>
+              <div className={`mx-auto h-14 w-14 rounded-full flex items-center justify-center mb-3 ${getVariantIconBg(variant)}`}>
                 {variant === 'destructive' ? (
                   <ShieldOff className="h-7 w-7 text-destructive" />
                 ) : (
@@ -189,13 +228,7 @@ export default function ConfirmDialog({
               <button
                 onClick={handleConfirm}
                 disabled={!canConfirm}
-                className={`w-full h-11 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-40 disabled:pointer-events-none ${
-                  variant === 'destructive'
-                    ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                    : variant === 'success'
-                    ? 'bg-success text-success-foreground'
-                    : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                }`}
+                className={`w-full h-11 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors disabled:opacity-40 disabled:pointer-events-none ${getConfirmButtonClasses(variant)}`}
               >
                 {confirmLabel}
               </button>

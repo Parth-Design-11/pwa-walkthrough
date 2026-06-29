@@ -1,3 +1,4 @@
+import { assetSrc } from '@/lib/assetSrc';
 import hdfcLogo from '@/assets/logos/hdfc.png';
 import hdfcCreditCardLogo from '@/assets/logos/hdfc-credit-card.png';
 import hdfcHomeLoanLogo from '@/assets/logos/hdfc-home-loan.jpg';
@@ -59,7 +60,7 @@ export const enterprises: Enterprise[] = [
   {
     id: '1',
     name: 'HDFC Bank',
-    logo: hdfcLogo,
+    logo: assetSrc(hdfcLogo),
     industry: 'Banking & Financial Services',
     status: 'pending',
     tags: [
@@ -75,12 +76,12 @@ export const enterprises: Enterprise[] = [
         id: 'b1',
         name: 'HDFC Bank Limited',
         category: 'Retail Banking',
-        logo: hdfcLogo,
+        logo: assetSrc(hdfcLogo),
         lobs: [
           {
             id: 'l1',
             name: 'Credit Card',
-            logo: hdfcCreditCardLogo,
+            logo: assetSrc(hdfcCreditCardLogo),
             consentEnabled: true,
             consentDate: 'Oct 24, 2023',
             validTill: 'Oct 24, 2027',
@@ -91,7 +92,7 @@ export const enterprises: Enterprise[] = [
           {
             id: 'l2',
             name: 'Personal Loan',
-            logo: hdfcLogo,
+            logo: assetSrc(hdfcLogo),
             consentEnabled: true,
             consentDate: 'Jan 12, 2024',
             validTill: 'Jan 12, 2027',
@@ -105,12 +106,12 @@ export const enterprises: Enterprise[] = [
         id: 'b2',
         name: 'HDFC Mortgage Lending',
         category: 'Home Loans',
-        logo: hdfcHomeLoanLogo,
+        logo: assetSrc(hdfcHomeLoanLogo),
         lobs: [
           {
             id: 'l3',
             name: 'Home Loan',
-            logo: hdfcHomeLoanLogo,
+            logo: assetSrc(hdfcHomeLoanLogo),
             consentEnabled: true,
             consentDate: 'Aug 15, 2024',
             validTill: 'Aug 15, 2027',
@@ -125,7 +126,7 @@ export const enterprises: Enterprise[] = [
   {
     id: '3',
     name: 'Apollo Hospitals',
-    logo: apolloLogo,
+    logo: assetSrc(apolloLogo),
     industry: 'Healthcare',
     status: 'active',
     tags: [
@@ -140,12 +141,12 @@ export const enterprises: Enterprise[] = [
         id: 'b4',
         name: 'Apollo Health',
         category: 'Healthcare Services',
-        logo: apolloLogo,
+        logo: assetSrc(apolloLogo),
         lobs: [
           {
             id: 'l5',
             name: 'Health Records',
-            logo: apolloLogo,
+            logo: assetSrc(apolloLogo),
             consentEnabled: true,
             consentDate: 'Sep 10, 2024',
             validTill: 'Mar 10, 2027',
@@ -160,7 +161,7 @@ export const enterprises: Enterprise[] = [
   {
     id: '4',
     name: 'Amazon India',
-    logo: amazonLogo,
+    logo: assetSrc(amazonLogo),
     industry: 'E-Commerce',
     status: 'pending',
     tags: [
@@ -176,12 +177,12 @@ export const enterprises: Enterprise[] = [
         id: 'b5',
         name: 'Amazon Shopping',
         category: 'E-Commerce',
-        logo: amazonLogo,
+        logo: assetSrc(amazonLogo),
         lobs: [
           {
             id: 'l6',
             name: 'Product Recommendations',
-            logo: amazonLogo,
+            logo: assetSrc(amazonLogo),
             consentEnabled: false,
             consentDate: '',
             validTill: '',
@@ -196,7 +197,7 @@ export const enterprises: Enterprise[] = [
   {
     id: '5',
     name: 'ICICI Bank',
-    logo: iciciLogo,
+    logo: assetSrc(iciciLogo),
     industry: 'Banking',
     status: 'active',
     tags: [
@@ -211,12 +212,12 @@ export const enterprises: Enterprise[] = [
         id: 'b6',
         name: 'ICICI Retail',
         category: 'Retail Banking',
-        logo: iciciLogo,
+        logo: assetSrc(iciciLogo),
         lobs: [
           {
             id: 'l7',
             name: 'Loan Offers',
-            logo: iciciLogo,
+            logo: assetSrc(iciciLogo),
             consentEnabled: true,
             consentDate: 'Jan 5, 2025',
             validTill: 'Dec 1, 2027',
@@ -231,7 +232,7 @@ export const enterprises: Enterprise[] = [
   {
     id: '6',
     name: 'Swiggy',
-    logo: swiggyLogo,
+    logo: assetSrc(swiggyLogo),
     industry: 'Food Delivery',
     status: 'revoked',
     tags: [
@@ -246,12 +247,12 @@ export const enterprises: Enterprise[] = [
         id: 'b7',
         name: 'Swiggy Food',
         category: 'Food Delivery',
-        logo: swiggyLogo,
+        logo: assetSrc(swiggyLogo),
         lobs: [
           {
             id: 'l8',
             name: 'Marketing',
-            logo: swiggyLogo,
+            logo: assetSrc(swiggyLogo),
             consentEnabled: false,
             consentDate: '',
             validTill: '',
@@ -266,7 +267,7 @@ export const enterprises: Enterprise[] = [
   {
     id: '7',
     name: 'Myntra',
-    logo: myntraLogo,
+    logo: assetSrc(myntraLogo),
     industry: 'Fashion',
     status: 'expiring',
     tags: [
@@ -282,12 +283,12 @@ export const enterprises: Enterprise[] = [
         id: 'b8',
         name: 'Myntra Fashion',
         category: 'Fashion & Lifestyle',
-        logo: myntraLogo,
+        logo: assetSrc(myntraLogo),
         lobs: [
           {
             id: 'l9',
             name: 'Style Recommendations',
-            logo: myntraLogo,
+            logo: assetSrc(myntraLogo),
             consentEnabled: true,
             consentDate: 'Nov 1, 2024',
             validTill: 'Mar 19, 2026',
@@ -306,8 +307,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a1',
     enterpriseId: '1',
     enterprise: 'HDFC Bank',
-    logo: hdfcLogo,
-    lobLogo: hdfcCreditCardLogo,
+    logo: assetSrc(hdfcLogo),
+    lobLogo: assetSrc(hdfcCreditCardLogo),
     action: 'CONSENT GRANTED',
     title: 'Credit Card',
     description: 'SMS communication channel enabled for promotional offers and alerts.',
@@ -319,8 +320,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a2',
     enterpriseId: '1',
     enterprise: 'HDFC Bank',
-    logo: hdfcLogo,
-    lobLogo: hdfcLogo,
+    logo: assetSrc(hdfcLogo),
+    lobLogo: assetSrc(hdfcLogo),
     action: 'CONSENT REVOKED',
     title: 'Personal Loan',
     description: 'Voice consent revoked. Automated calling and personal advisor calls disabled.',
@@ -331,8 +332,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a3',
     enterpriseId: '1',
     enterprise: 'HDFC Bank',
-    logo: hdfcLogo,
-    lobLogo: hdfcHomeLoanLogo,
+    logo: assetSrc(hdfcLogo),
+    lobLogo: assetSrc(hdfcHomeLoanLogo),
     action: 'CONSENT RENEWED',
     title: 'Home Loan',
     description: 'SMS, Voice communication channel enabled for promotional offers and alerts.',
@@ -343,8 +344,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a10',
     enterpriseId: '1',
     enterprise: 'HDFC Bank',
-    logo: hdfcLogo,
-    lobLogo: hdfcCreditCardLogo,
+    logo: assetSrc(hdfcLogo),
+    lobLogo: assetSrc(hdfcCreditCardLogo),
     action: 'CHANNEL UPDATED',
     title: 'Credit Card',
     description: 'Preferred channels changed from SMS to SMS, Voice, RCS.',
@@ -355,7 +356,7 @@ export const activityLog: ActivityItem[] = [
     id: 'a4',
     enterpriseId: '1',
     enterprise: 'HDFC Bank',
-    logo: hdfcLogo,
+    logo: assetSrc(hdfcLogo),
     action: 'PREFERENCE CHANGED',
     title: 'HDFC Bank',
     description: 'Preferred language changed from Telugu (TE) to English (EN).',
@@ -366,8 +367,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a5',
     enterpriseId: '3',
     enterprise: 'Apollo Hospitals',
-    logo: apolloLogo,
-    lobLogo: apolloLogo,
+    logo: assetSrc(apolloLogo),
+    lobLogo: assetSrc(apolloLogo),
     action: 'CONSENT GRANTED',
     title: 'Health Records',
     description: 'SMS communication channel enabled for appointment reminders and health reports.',
@@ -379,8 +380,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a6',
     enterpriseId: '4',
     enterprise: 'Amazon India',
-    logo: amazonLogo,
-    lobLogo: amazonLogo,
+    logo: assetSrc(amazonLogo),
+    lobLogo: assetSrc(amazonLogo),
     action: 'CONSENT RENEWED',
     title: 'Product Recommendations',
     description: 'Analytics consent auto-renewed. 90-day extension applied.',
@@ -391,8 +392,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a11',
     enterpriseId: '4',
     enterprise: 'Amazon India',
-    logo: amazonLogo,
-    lobLogo: amazonLogo,
+    logo: assetSrc(amazonLogo),
+    lobLogo: assetSrc(amazonLogo),
     action: 'CHANNEL UPDATED',
     title: 'Product Recommendations',
     description: 'Preferred channels changed from Push to SMS, Push.',
@@ -403,8 +404,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a7',
     enterpriseId: '5',
     enterprise: 'ICICI Bank',
-    logo: iciciLogo,
-    lobLogo: iciciLogo,
+    logo: assetSrc(iciciLogo),
+    lobLogo: assetSrc(iciciLogo),
     action: 'CONSENT GRANTED',
     title: 'Loan Offers',
     description: 'SMS communication channel enabled for pre-approved loan offers and rate alerts.',
@@ -416,8 +417,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a8',
     enterpriseId: '6',
     enterprise: 'Swiggy',
-    logo: swiggyLogo,
-    lobLogo: swiggyLogo,
+    logo: assetSrc(swiggyLogo),
+    lobLogo: assetSrc(swiggyLogo),
     action: 'CONSENT REVOKED',
     title: 'Marketing',
     description: 'All campaigns halted. Erasure queued. Data permanently unreadable.',
@@ -429,8 +430,8 @@ export const activityLog: ActivityItem[] = [
     id: 'a9',
     enterpriseId: '7',
     enterprise: 'Myntra',
-    logo: myntraLogo,
-    lobLogo: myntraLogo,
+    logo: assetSrc(myntraLogo),
+    lobLogo: assetSrc(myntraLogo),
     action: 'CONSENT GRANTED',
     title: 'Style Recommendations',
     description: 'Push notification channel enabled for style tips and sale alerts.',
@@ -440,6 +441,6 @@ export const activityLog: ActivityItem[] = [
 ];
 
 export const notifications = [
-  { id: 'n2', title: 'Amazon India expiring soon', description: 'Your consent expires in 3 days. Renew to keep perks.', time: '5h ago', unread: true, logo: amazonLogo },
-  { id: 'n4', title: 'Consent updated', description: 'Apollo Hospitals preferences saved successfully', time: '2d ago', unread: false, logo: apolloLogo },
+  { id: 'n2', title: 'Amazon India expiring soon', description: 'Your consent expires in 3 days. Renew to keep perks.', time: '5h ago', unread: true, logo: assetSrc(amazonLogo) },
+  { id: 'n4', title: 'Consent updated', description: 'Apollo Hospitals preferences saved successfully', time: '2d ago', unread: false, logo: assetSrc(apolloLogo) },
 ];

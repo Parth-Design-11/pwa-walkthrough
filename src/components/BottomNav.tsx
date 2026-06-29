@@ -1,4 +1,6 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+'use client'
+
+import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Home, Wallet, User, Sparkles } from 'lucide-react';
 
@@ -9,30 +11,28 @@ const tabs = [
   { path: '/profile', label: 'Profile', icon: User },
 ];
 
-export default function BottomNav() {
-  const location = useLocation();
-  const navigate = useNavigate();
+function isTabActive(pathname: string, tabPath: string): boolean {
+  if (tabPath === '/') return pathname === '/';
+  return pathname === tabPath || pathname.startsWith(`${tabPath}/`);
+}
 
-  // Hide on sub-pages
-  const path = location.pathname;
-  const show =
-    path === '/' ||
-    path === '/wallet' ||
-    path === '/profile' ||
-    path === '/agent' ||
-    path.startsWith('/agent/');
+export default function BottomNav() {
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const show = tabs.some((tab) => isTabActive(pathname, tab.path));
   if (!show) return null;
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 frosted-surface border-t border-border/50 pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center justify-around h-16 max-w-lg mx-auto">
         {tabs.map((tab) => {
-          const isActive = location.pathname === tab.path;
+          const isActive = isTabActive(pathname, tab.path);
           const Icon = tab.icon;
           return (
             <button
               key={tab.path}
-              onClick={() => navigate(tab.path)}
+              onClick={() => router.push(tab.path)}
               className="relative flex flex-col items-center gap-0.5 px-4 py-1 transition-colors"
             >
               <div className="relative flex flex-col items-center">
