@@ -7,28 +7,44 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies
 node_modules
+
+# Other package managers (this repo uses pnpm)
+package-lock.json
+yarn.lock
+bun.lock
+bun.lockb
+
+# Nuxt / Nitro build output
+.nuxt
+.output
+.data
 dist
 dist-ssr
 *.local
 
-# Next.js
-.next/
-out/
+# Vite / tooling cache
+node_modules/.cache
+.cache
 *.tsbuildinfo
 
-# Serwist (generated at build)
-public/sw.js
-public/sw.js.map
+# Local env files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-.next
+
+# OS / misc
+*.pem

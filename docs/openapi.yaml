@@ -1,0 +1,1641 @@
+openapi: 3.0.3
+info:
+  title: Wallet API
+  description: |
+    Standalone Go Fiber backend for the Consent Wallet portal.
+
+    ## Auth flow
+    1. `GET /auth/bootstrap` — obtain `otp_flow_token`
+    2. `POST /auth/send-otp` — request OTP for a mobile number
+    3. `POST /auth/verify-otp` — exchange OTP for JWT + refresh cookie
+    4. `POST /auth/refresh` — rotate access token using HttpOnly refresh cookie
+    5. `GET /auth/me` / `POST /auth/logout` — authenticated routes (Bearer JWT)
+
+    **Debug OTP:** `222222` when `APP_DEBUG=true`.
+
+    **Test prefill:** configure `MOBILE_CODE_API_URL` and use `?code=` on bootstrap.
+  version: 1.0.0
+  contact:
+    name: Consent Wallet
+
+servers:
+  - url: __API_SERVER_URL__
+    description: API server
+
+tags:
+  - name: Auth
+    description: OTP login, JWT access tokens, and refresh cookie rotation
+  - name: WebAuthn
+    description: Passkey (biometric) enrolment and sign-in via WebAuthn
+  - name: DND
+    description: Subscriber DND (Do Not Disturb) preference lookups
+  - name: Consent
+    description: Subscriber consent record lookups
+  - name: Operator
+    description: Subscriber telecom operator resolution (MNP + number series)
+
+paths:
+  /dnd/status:
+    post:
+      tags: [DND]
+      summary: Get user DND status
+      description: |
+        Looks up the authenticated user's DND preference from the
+        `dlt.preferences` table (column `dndtype`). The subscriber is identified
+        by the encoded `code` carried in the JWT; the plaintext MSISDN is decoded
+        on demand server-side (no request body). The numeric value is returned
+        with its human-readable label:
+        `1=FullDnd`, `2=Promo`, `3=PartialDnd`, `4=NotInDnd`.
+      operationId: dndStatus
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: DND status found
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/DndStatusData"
+        "400":
+          description: Invalid msisdn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: Please provide a valid 10-digit msisdn.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No DND record for this msisdn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: No DND record found for this msisdn.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /consent/count:
+    get:
+      tags: [Consent]
+      summary: Get consent counts for a subscriber
+      description: |
+        Returns consent record counts grouped by `dnd_status` from the
+        `consents.consent_migration` table for a subscriber, identified by their
+        `msisdn_hash` (the FPE-encoded mobile). The hash is resolved either from
+        the optional `msisdn` query param (itself the FPE-encoded value, used
+        directly), or — when that param is absent — from the authenticated
+        user's encoded `code` in the JWT. Status codes:
+        `0=Pending`, `1=Approved`, `2=Revoked`.
+      operationId: consentCount
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: msisdn
+          in: query
+          description: |
+            FPE-encoded msisdn value (the `msisdn_hash`) to look up. Optional —
+            when omitted, the authenticated user's value (from the JWT) is used
+            instead.
+          schema:
+            type: string
+          example: "8765432109"
+      responses:
+        "200":
+          description: Consent counts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ConsentCountData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /consent/categories:
+    get:
+      tags: [Consent]
+      summary: Get the industry categories a subscriber has consents in
+      description: |
+        Returns the distinct industry categories a subscriber has consents in,
+        read from the `pe_id_industry` column of the `consents.consent_migration`
+        table. The subscriber is identified by their `msisdn_hash` (the
+        FPE-encoded mobile), resolved either from the optional `msisdn` query
+        param (itself the FPE-encoded value, used directly), or — when that param
+        is absent — from the authenticated user's encoded `code` in the JWT. Each
+        distinct `pe_id_industry` id is mapped to its category label; ids that are
+        not one of the documented categories are skipped. Categories are sorted
+        ascending by id. Category codes: `1=Banking`, `2=Real Estate`,
+        `3=Education`, `4=Health`, `5=Consumer goods and automobiles`,
+        `6=Communication/Broadcasting/Entertainment/IT`, `7=Tourism and Leisure`,
+        `8=Food and Beverages`.
+      operationId: consentCategories
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: msisdn
+          in: query
+          description: |
+            FPE-encoded msisdn value (the `msisdn_hash`) to look up. Optional —
+            when omitted, the authenticated user's value (from the JWT) is used
+            instead.
+          schema:
+            type: string
+          example: "8765432109"
+      responses:
+        "200":
+          description: The subscriber's industry categories
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ConsentCategoriesData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /consent/details:
+    get:
+      tags: [Consent]
+      summary: Get consent details for a subscriber, optionally filtered
+      description: |
+        Returns the consent records a subscriber has, read from
+        `consents.consent_migration` (joined to `dlt.entities` for the name and
+        to `dlt.brands` on `lob_id` = `brandid` for brand/LOB names). The
+        subscriber is identified by their `msisdn_hash` (the FPE-encoded mobile),
+        resolved either from the optional `msisdn` query param (itself the
+        FPE-encoded value, used directly), or — when that param is absent — from
+        the authenticated user's encoded `code` in the JWT. The result is
+        optionally narrowed by the `entity_id` (exact `pe_id`) and/or a single
+        `search` query param — a case-insensitive partial match applied across the
+        entity name, brand name and LOB name (a record matches when any of them
+        match). With none supplied, every consent for the subscriber is returned
+        and results may span multiple entities. The brand name is the part of `brandnm` before the first
+        underscore; the LOB name is the remainder after it. Channel codes:
+        `1=SMS`, `2=Voice`. Status codes: `0=Pending`, `1=Active`, `2=Revoked`.
+        Records are read `FINAL` to collapse ReplacingMergeTree duplicates.
+      operationId: consentDetail
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: entity_id
+          in: query
+          required: false
+          description: Filter by exact entity id (`pe_id`). Optional.
+          schema:
+            type: string
+          example: "1101234567890123"
+        - name: search
+          in: query
+          required: false
+          description: |
+            Case-insensitive partial match applied across the entity name, brand
+            name and LOB name. A record matches when any of the three match.
+            Optional.
+          schema:
+            type: string
+          example: "rocket"
+        - name: msisdn
+          in: query
+          description: |
+            FPE-encoded msisdn value (the `msisdn_hash`) to look up. Optional —
+            when omitted, the authenticated user's value (from the JWT) is used
+            instead.
+          schema:
+            type: string
+          example: "8765432109"
+      responses:
+        "200":
+          description: Consent details matching the filters
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ConsentDetailData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No consents found for the given filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: No consents found for the given filters.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /consent/revoke-reasons:
+    get:
+      tags: [Consent]
+      summary: List consent revoke reasons
+      description: |
+        Returns the static list of configured reasons a subscriber may give when
+        revoking a consent. The list is loaded once into memory at startup from
+        `consents_pwa.consent_revoke_reasons` (no per-request DB query). A
+        `reason_id` from this list is required when revoking via
+        `POST /consent/status`.
+      operationId: consentRevokeReasons
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Revoke reasons
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          reasons:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  example: "1"
+                                reason:
+                                  type: string
+                                  example: No longer interested
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /consent/history:
+    get:
+      tags: [Consent]
+      summary: Get consent action history
+      description: |
+        Returns the consent-management audit trail, most recent first, read from
+        `consents_pwa.consent_action_logs`. One row is recorded per
+        `POST /consent/manage` action. When the `consent_id` query param is
+        supplied, the history is scoped to that single consent (the `chash`);
+        otherwise it is scoped to the authenticated subscriber's `msisdn_hash`
+        (from the JWT). `old_label`/`new_label` are human-readable renderings of
+        the raw values (channel labels for `update_channel`, status label for
+        `update_status`).
+      operationId: consentHistory
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: consent_id
+          in: query
+          description: Optional consent id (`chash`) to scope the history to a single consent.
+          schema:
+            type: string
+          example: "9876543210123456"
+        - name: limit
+          in: query
+          description: Maximum number of rows to return (capped at 200).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+          example: 50
+      responses:
+        "200":
+          description: Consent action history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          consent_id:
+                            type: string
+                            example: "9876543210123456"
+                          count:
+                            type: integer
+                            example: 2
+                          history:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  example: "0e2a1b3c-4d5e-6f70-8190-a1b2c3d4e5f6"
+                                consent_id:
+                                  type: string
+                                  example: "9876543210123456"
+                                lob_id:
+                                  type: string
+                                  example: "1234567890"
+                                pe_id:
+                                  type: string
+                                  example: "1101234567890123"
+                                action:
+                                  type: string
+                                  enum: [update_channel, update_status]
+                                  example: update_status
+                                old_value:
+                                  type: string
+                                  example: "1"
+                                old_label:
+                                  type: string
+                                  example: Active
+                                new_value:
+                                  type: string
+                                  example: "2"
+                                new_label:
+                                  type: string
+                                  example: Revoked
+                                reason_id:
+                                  type: string
+                                  example: "1"
+                                reason_text:
+                                  type: string
+                                  example: No longer interested
+                                created_at:
+                                  type: string
+                                  format: date-time
+                                  example: "2026-06-25T13:46:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /consent/manage:
+    post:
+      tags: [Consent]
+      summary: Manage a consent (update channel or status)
+      description: |
+        Applies a single, fixed consent-management action. The consent is
+        identified solely by the request `consent_id` (the `chash`, the globally
+        unique primary key of `consent_migration`). `action` is a fixed keyword
+        and only the configured values are accepted:
+          * `update_channel` — requires `channel`: `sms` (`1`), `voice` (`2`) or
+            `both` (`1,2`).
+          * `update_status` — requires `status`: `active` (`1`) or `revoke`
+            (`2`). Revoking also requires a `reason_id` that is one of the
+            configured revoke reasons (see `GET /consent/revoke-reasons`).
+        The targeted consent record is updated in `consents.consent_migration`
+        (written as a new ReplacingMergeTree version) and every action is
+        recorded in `consents_pwa.consent_action_logs`.
+      operationId: consentManage
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consent_id, action]
+              properties:
+                consent_id:
+                  type: string
+                  description: The consent id (`chash`) to manage.
+                  example: "9876543210123456"
+                action:
+                  type: string
+                  enum: [update_channel, update_status]
+                  example: update_status
+                channel:
+                  type: string
+                  description: Required when `action` is `update_channel`.
+                  enum: [sms, voice, both]
+                  example: both
+                status:
+                  type: string
+                  description: Required when `action` is `update_status`.
+                  enum: [active, revoke]
+                  example: revoke
+                reason_id:
+                  type: string
+                  description: Required when `status` is `revoke`; must be a configured revoke reason id.
+                  example: "1"
+            examples:
+              updateChannel:
+                summary: Update channel
+                value:
+                  consent_id: "9876543210123456"
+                  action: update_channel
+                  channel: both
+              revokeStatus:
+                summary: Revoke with reason
+                value:
+                  consent_id: "9876543210123456"
+                  action: update_status
+                  status: revoke
+                  reason_id: "1"
+      responses:
+        "200":
+          description: Consent updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        description: |
+                          Shape depends on `action`. For `update_channel`:
+                          `consent_id`, `lob_id`, `action`, `channels`,
+                          `channel_labels`. For `update_status`: `consent_id`,
+                          `lob_id`, `action`, `status`, `status_label`.
+                        properties:
+                          consent_id:
+                            type: string
+                            example: "9876543210123456"
+                          lob_id:
+                            type: string
+                            example: "1234567890"
+                          action:
+                            type: string
+                            example: update_status
+                          channels:
+                            type: string
+                            example: "1,2"
+                          channel_labels:
+                            type: array
+                            items:
+                              type: string
+                            example: [SMS, Voice]
+                          status:
+                            type: integer
+                            example: 2
+                          status_label:
+                            type: string
+                            example: Revoked
+        "400":
+          description: Missing consent_id, invalid action/channel/status, or missing/invalid revoke reason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: "Invalid action. Allowed values: update_channel, update_status."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No consent found for this consent_id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: No consent found for this consent_id.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /entities:
+    get:
+      tags: [Consent]
+      summary: List entities for a subscriber (paginated)
+      description: |
+        Returns the distinct DLT entities (`pe_id` + `name`) a subscriber has
+        consent records for, by querying `consents.consent_migration` on
+        `msisdn_hash` and joining `dlt.entities` on `pe_id`. The subscriber is
+        identified by their `msisdn_hash` (the FPE-encoded mobile), resolved
+        either from the optional `msisdn` query param (itself the FPE-encoded
+        value, used directly), or — when that param is absent — from the
+        authenticated user's encoded `code` in the JWT. Each entity also
+        carries up to the first two distinct brand names linked to it via
+        `consent_migration.lob_id` = `dlt.brands.brandid` (the brand name is the
+        part of `brandnm` before the first underscore) plus `brand_count`, the
+        total number of distinct brands, and `consents_count`, the total number
+        of consent records the subscriber has for the entity. Results use keyset
+        (cursor) pagination ordered by `pe_id`: pass the previous response's
+        `next_cursor` as the `cursor` param to fetch the next page (omit it for
+        the first page). Page size is controlled by `per_page` (capped at 100).
+      operationId: entitiesList
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: msisdn
+          in: query
+          description: |
+            FPE-encoded msisdn value (the `msisdn_hash`) to look up. Optional —
+            when omitted, the authenticated user's value (from the JWT) is used
+            instead.
+          schema:
+            type: string
+          example: "8765432109"
+        - name: cursor
+          in: query
+          description: Opaque cursor from a previous response's `next_cursor`. Omit for the first page.
+          schema:
+            type: string
+          example: "MTEwMTIzNDU2Nzg5MDEyMw"
+        - name: per_page
+          in: query
+          description: Records per page (capped at 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+      responses:
+        "200":
+          description: Paginated list of entities
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/EntityListData"
+        "400":
+          description: Invalid cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: Invalid cursor.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /operator:
+    get:
+      tags: [Operator]
+      summary: Get the authenticated user's telecom operator
+      description: |
+        Resolves the telecom operator for the authenticated user's mobile number
+        following Mobile Number Portability (MNP) rules. The subscriber is
+        identified by the encoded `code` carried in the JWT (the FPE-encoded
+        mobile, the value stored as `msisdn_hash`); no request body or parameters
+        are needed.
+
+        Resolution order:
+        1. **MNP lookup** — `dlt.mnp_data` is checked by `msisdn_hash`. If the
+           number was ported, its current operator (`recipient_operator_id`) is
+           returned with `source: "mnp"`.
+        2. **Series fallback** — if there is no MNP record, the code is decoded to
+           plaintext and the allocation series (`"91"` + first 5 digits of the
+           national number) is looked up in the in-memory `config.series_master`
+           cache, returning `operator_id` and `circle_id` with `source: "series"`.
+
+        The numeric operator id is mapped to a human-readable name (e.g. Airtel,
+        RJIO, Vodafone, BSNL); unmapped ids return `"Unknown"`.
+      operationId: getOperator
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Operator resolved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/OperatorData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No operator found for this msisdn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: No operator found for this msisdn.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/bootstrap:
+    get:
+      tags: [Auth]
+      summary: Start OTP login session
+      description: |
+        Creates a short-lived OTP flow token stored in Aerospike. Optional query params
+        load brand theming (`tap`) or resolve and lock a mobile number via external API (`code`).
+      operationId: authBootstrap
+      parameters:
+        - name: tap
+          in: query
+          description: Brand tap code (e.g. `airtel`, `hdfc`)
+          schema:
+            type: string
+          example: airtel
+        - name: code
+          in: query
+          description: Mobile prefill code (e.g. `TEST01`)
+          schema:
+            type: string
+          example: TEST01
+      responses:
+        "200":
+          description: Bootstrap data
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/BootstrapData"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/send-otp:
+    post:
+      tags: [Auth]
+      summary: Send OTP to mobile
+      description: |
+        Validates the OTP flow token, applies rate limits, stores OTP in Aerospike,
+        and queues SMS when `OTP_QUEUE_BACKEND=rabbitmq`. With `APP_DEBUG=true` and
+        `OTP_QUEUE_BACKEND=none`, the OTP is logged server-side.
+      operationId: authSendOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendOtpRequest"
+            example:
+              mobile: "9876543210"
+              otp_flow_token: "abc123..."
+      responses:
+        "200":
+          description: OTP queued or generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SendOtpResponse"
+              example:
+                success: true
+                isotp: 1
+        "400":
+          description: Invalid mobile or expired flow token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              examples:
+                invalidMobile:
+                  value:
+                    success: false
+                    error: Please enter a valid 10-digit mobile number.
+                invalidFlow:
+                  value:
+                    success: false
+                    error: Invalid or expired login session. Please refresh the page.
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: Too many OTP requests. Please try again later.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/verify-otp:
+    post:
+      tags: [Auth]
+      summary: Verify OTP and sign in
+      description: |
+        Validates the OTP, issues a JWT access token in the response body, and sets
+        an HttpOnly `refresh_token` cookie on `/api/auth`.
+      operationId: authVerifyOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyOtpRequest"
+            example:
+              mobile: "9876543210"
+              otp: "222222"
+              otp_flow_token: "abc123..."
+      responses:
+        "200":
+          description: Authenticated
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh token (path `/api/auth`)
+              schema:
+                type: string
+              example: refresh_token=...; Path=/api/auth; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/VerifyOtpData"
+        "400":
+          description: Invalid or expired OTP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refresh access token
+      description: |
+        Reads the `refresh_token` HttpOnly cookie, rotates the refresh token family,
+        and returns a new JWT access token.
+      operationId: authRefresh
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: New access token
+          headers:
+            Set-Cookie:
+              description: Rotated HttpOnly refresh token
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/RefreshData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user profile
+      operationId: authMe
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/MeData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      description: Revokes the refresh token family and clears the refresh cookie.
+      operationId: authLogout
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessSimple"
+                  - type: object
+                    properties:
+                      redirect_url:
+                        type: string
+                        example: /
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/explainer-seen:
+    post:
+      tags: [Auth]
+      summary: Mark onboarding explainer as seen
+      description: |
+        Records that the authenticated user has finished or skipped the post-login
+        onboarding explainer so it never auto-shows again. The flag is keyed by user
+        identity (holds across devices). Idempotent — safe to call repeatedly.
+      operationId: authExplainerSeen
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Explainer marked as seen
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessSimple"
+                  - type: object
+                    required: [explainer_seen]
+                    properties:
+                      explainer_seen:
+                        type: boolean
+                        enum: [true]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/webauthn/register/options:
+    post:
+      tags: [WebAuthn]
+      summary: Begin passkey registration
+      description: |
+        Returns WebAuthn `PublicKeyCredentialCreationOptions` plus a `session_id`
+        that must be echoed back to the verify endpoint. Pass `options` straight to
+        the browser's `navigator.credentials.create({ publicKey: options })`.
+      operationId: webauthnRegisterOptions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Registration options
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/WebAuthnOptionsData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/webauthn/register/verify:
+    post:
+      tags: [WebAuthn]
+      summary: Finish passkey registration
+      description: |
+        Submits the credential produced by `navigator.credentials.create(...)`
+        together with the `session_id` from the options call to enrol the passkey.
+      operationId: webauthnRegisterVerify
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAuthnVerifyRequest"
+      responses:
+        "200":
+          description: Passkey enrolled
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessSimple"
+                  - type: object
+                    required: [enrolled]
+                    properties:
+                      enrolled:
+                        type: boolean
+                        enum: [true]
+        "400":
+          description: Expired session or failed verification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              examples:
+                sessionExpired:
+                  value:
+                    success: false
+                    error: Biometric session expired. Please try again.
+                verificationFailed:
+                  value:
+                    success: false
+                    error: Biometric verification failed. Please try again.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/webauthn/login/options:
+    post:
+      tags: [WebAuthn]
+      summary: Begin passkey sign-in
+      description: |
+        Public (no Bearer) endpoint. Returns WebAuthn `PublicKeyCredentialRequestOptions`
+        and a `session_id`. Pass `options` to `navigator.credentials.get({ publicKey: options })`.
+        Rate limited per client IP.
+      operationId: webauthnLoginOptions
+      responses:
+        "200":
+          description: Sign-in options
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/WebAuthnOptionsData"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/webauthn/login/verify:
+    post:
+      tags: [WebAuthn]
+      summary: Finish passkey sign-in
+      description: |
+        Public (no Bearer) endpoint. Submits the assertion from
+        `navigator.credentials.get(...)` with the `session_id`. On success, issues a
+        JWT access token and sets the HttpOnly `refresh_token` cookie — same shape as
+        `verify-otp`. Rate limited per client IP.
+      operationId: webauthnLoginVerify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAuthnVerifyRequest"
+      responses:
+        "200":
+          description: Authenticated
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh token (path `/api/auth`)
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/VerifyOtpData"
+        "400":
+          description: Biometric session expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: Biometric session expired. Please try again.
+        "401":
+          description: Biometric sign-in failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                success: false
+                error: Biometric sign-in failed. Use OTP instead.
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/webauthn/status:
+    get:
+      tags: [WebAuthn]
+      summary: Check passkey enrolment status
+      operationId: webauthnStatus
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Enrolment status
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/WebAuthnStatusData"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /auth/webauthn/revoke:
+    post:
+      tags: [WebAuthn]
+      summary: Revoke all passkeys
+      description: Removes every enrolled passkey for the authenticated user.
+      operationId: webauthnRevoke
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Passkeys revoked
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccessSimple"
+                  - type: object
+                    required: [enrolled]
+                    properties:
+                      enrolled:
+                        type: boolean
+                        enum: [false]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from `verify-otp` or `refresh`
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: HttpOnly cookie set by `verify-otp` and rotated by `refresh`
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            success: false
+            error: Not authenticated
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            success: false
+            error: We're having trouble on our end. Please try again in a moment.
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+          example:
+            success: false
+            error: Too many requests. Please try again later.
+
+  schemas:
+    ApiSuccessEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+
+    ApiSuccessSimple:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+
+    ApiError:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        error:
+          type: string
+
+    BrandTheme:
+      type: object
+      required:
+        - tap_code
+        - display_name
+        - primary_color
+        - primary_dark
+        - gradient_start
+        - gradient_end
+      properties:
+        tap_code:
+          type: string
+          example: airtel
+        display_name:
+          type: string
+          example: Airtel
+        primary_color:
+          type: string
+          example: "#E40000"
+        primary_dark:
+          type: string
+          example: "#B30000"
+        gradient_start:
+          type: string
+          example: "#E40000"
+        gradient_end:
+          type: string
+          example: "#FF6B6B"
+        card_color:
+          type: string
+          nullable: true
+        logo_url:
+          type: string
+          nullable: true
+          example: pwa/icons/brands/airtel.svg
+
+    BootstrapData:
+      type: object
+      required:
+        - otp_flow_token
+        - vapid_public_key
+        - prefill_locked
+      properties:
+        otp_flow_token:
+          type: string
+          description: Short-lived token required for send-otp and verify-otp
+        vapid_public_key:
+          type: string
+          description: Web Push VAPID public key
+        brand:
+          allOf:
+            - $ref: "#/components/schemas/BrandTheme"
+          nullable: true
+        masked_mobile:
+          type: string
+          nullable: true
+          example: "**3210"
+        prefill_locked:
+          type: boolean
+          description: When true, send-otp ignores client mobile and uses prefill
+        prefill_code:
+          type: string
+          nullable: true
+          example: TEST01
+
+    SendOtpRequest:
+      type: object
+      required: [mobile, otp_flow_token]
+      properties:
+        mobile:
+          type: string
+          description: 10-digit Indian mobile number (without country code)
+          pattern: "^[6-9][0-9]{9}$"
+          example: "9876543210"
+        otp_flow_token:
+          type: string
+
+    SendOtpResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiSuccessSimple"
+        - type: object
+          required: [isotp]
+          properties:
+            isotp:
+              type: integer
+              enum: [1]
+              description: Legacy flag indicating OTP dispatch
+
+    VerifyOtpRequest:
+      type: object
+      required: [mobile, otp, otp_flow_token]
+      properties:
+        mobile:
+          type: string
+          pattern: "^[6-9][0-9]{9}$"
+          example: "9876543210"
+        otp:
+          type: string
+          minLength: 6
+          maxLength: 6
+          example: "222222"
+        otp_flow_token:
+          type: string
+
+    AuthUserData:
+      type: object
+      required: [mobile_masked]
+      properties:
+        mobile_masked:
+          type: string
+          example: "******3210"
+        tap_code:
+          type: string
+          nullable: true
+          example: airtel
+
+    VerifyOtpData:
+      type: object
+      required: [access_token, expires_in, user]
+      properties:
+        access_token:
+          type: string
+          description: JWT access token (Bearer)
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds
+          example: 900
+        user:
+          $ref: "#/components/schemas/AuthUserData"
+
+    RefreshData:
+      type: object
+      required: [access_token, expires_in]
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          example: 900
+
+    MeData:
+      type: object
+      required: [authenticated, explainer_seen]
+      properties:
+        authenticated:
+          type: boolean
+          enum: [true]
+        mobile_masked:
+          type: string
+          nullable: true
+        tap_code:
+          type: string
+          nullable: true
+        explainer_seen:
+          type: boolean
+          description: Whether the user has dismissed the onboarding explainer
+        passkey_enrolled:
+          type: boolean
+          description: Whether the user has at least one enrolled passkey (omitted if the lookup failed)
+
+    WebAuthnOptionsData:
+      type: object
+      required: [session_id, options]
+      properties:
+        session_id:
+          type: string
+          description: Opaque session id to echo back to the matching verify endpoint
+        options:
+          type: object
+          description: |
+            Raw WebAuthn options. For register/options this is a
+            `PublicKeyCredentialCreationOptions`; for login/options a
+            `PublicKeyCredentialRequestOptions`. Pass it directly to the browser
+            WebAuthn API under the `publicKey` key.
+          additionalProperties: true
+
+    WebAuthnVerifyRequest:
+      type: object
+      required: [session_id, credential]
+      properties:
+        session_id:
+          type: string
+          description: The `session_id` returned by the matching options endpoint
+        credential:
+          type: object
+          description: |
+            The credential object returned by `navigator.credentials.create(...)`
+            (registration) or `navigator.credentials.get(...)` (login), serialised
+            to JSON (base64url-encoded ArrayBuffers).
+          additionalProperties: true
+
+    WebAuthnStatusData:
+      type: object
+      required: [enrolled]
+      properties:
+        enrolled:
+          type: boolean
+          description: Whether the user has at least one enrolled passkey
+
+    DndStatusRequest:
+      type: object
+      required: [msisdn]
+      properties:
+        msisdn:
+          type: string
+          description: 10-digit subscriber mobile number (without country code)
+          pattern: "^[0-9]{10}$"
+          example: "9876543210"
+
+    DndStatusData:
+      type: object
+      required: [msisdn, dnd_type, dnd_status]
+      properties:
+        msisdn:
+          type: string
+          example: "9876543210"
+        dnd_type:
+          type: integer
+          description: "DND code: 1=FullDnd, 2=Promo, 3=PartialDnd, 4=NotInDnd"
+          enum: [1, 2, 3, 4]
+          example: 1
+        dnd_status:
+          type: string
+          description: Human-readable label for dnd_type
+          enum: [FullDnd, Promo, PartialDnd, NotInDnd]
+          example: FullDnd
+
+    OperatorData:
+      type: object
+      required: [operator_id, operator, source]
+      properties:
+        operator_id:
+          type: integer
+          description: Numeric operator id from dlt.mnp_data or config.series_master
+          example: 40415
+        operator:
+          type: string
+          description: Human-readable operator name; "Unknown" if the id is not mapped
+          example: RJIO
+        circle_id:
+          type: integer
+          description: Telecom circle id from config.series_master; present only when source is "series"
+          example: 19
+        source:
+          type: string
+          description: Which lookup resolved the operator — "mnp" (ported number) or "series" (number allocation)
+          enum: [mnp, series]
+          example: series
+
+    ConsentCountData:
+      type: object
+      required: [msisdn_hash, counts]
+      properties:
+        msisdn_hash:
+          type: string
+          description: FPE-encoded code of the subscriber mobile number (the value stored in msisdn_hash)
+          example: "TEST01"
+        counts:
+          type: object
+          required: [pending, approved, revoked, total]
+          properties:
+            pending:
+              type: integer
+              description: "Count of consents with dnd_status=0"
+              example: 3
+            approved:
+              type: integer
+              description: "Count of consents with dnd_status=1"
+              example: 10
+            revoked:
+              type: integer
+              description: "Count of consents with dnd_status=2"
+              example: 2
+            total:
+              type: integer
+              description: Total consent records for this msisdn
+              example: 15
+
+    ConsentCategoriesData:
+      type: object
+      required: [msisdn_hash, categories]
+      properties:
+        msisdn_hash:
+          type: string
+          description: FPE-encoded code of the subscriber mobile number (the value stored in msisdn_hash)
+          example: "TEST01"
+        categories:
+          type: array
+          description: Distinct industry categories the subscriber has consents in, sorted ascending by id
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id:
+                type: integer
+                description: "The pe_id_industry value (1-8)"
+                example: 1
+              name:
+                type: string
+                description: Human-readable category label
+                example: "Banking"
+
+    ConsentDetailData:
+      type: object
+      required: [summary, brands, consents]
+      properties:
+        summary:
+          type: object
+          required: [consents_count, entity_count, brand_count, applied_filters]
+          properties:
+            consents_count:
+              type: integer
+              description: Total consent records matching the filters
+              example: 12
+            entity_count:
+              type: integer
+              description: Number of distinct entities (pe_ids) across those consents
+              example: 2
+            brand_count:
+              type: integer
+              description: Number of distinct (non-empty) brands across those consents
+              example: 3
+            applied_filters:
+              type: object
+              description: Echo of the filter query params that were applied (empty string when not supplied).
+              required: [entity_id, search]
+              properties:
+                entity_id:
+                  type: string
+                  example: "1101234567890123"
+                search:
+                  type: string
+                  example: "rocket"
+        brands:
+          type: array
+          description: Per-brand consent counts across the matched consents, sorted by brand name.
+          items:
+            $ref: "#/components/schemas/ConsentBrandCount"
+        consents:
+          type: array
+          description: Every consent record matching the filters.
+          items:
+            $ref: "#/components/schemas/ConsentRecord"
+
+    ConsentBrandCount:
+      type: object
+      required: [brand_name, consents_count]
+      properties:
+        brand_name:
+          type: string
+          description: Brand name (part of dlt.brands.brandnm before the first underscore)
+          example: "HDFC"
+        consents_count:
+          type: integer
+          description: Number of consent records under this brand for the entity
+          example: 7
+
+    ConsentRecord:
+      type: object
+      required: [pe_id, entity_name, consent_id, lob_id, brand_name, lob_name, channels, channel_labels, status, status_label]
+      properties:
+        pe_id:
+          type: string
+          description: Principal entity id (pe_id) this consent belongs to
+          example: "1101234567890123"
+        entity_name:
+          type: string
+          description: Entity display name from dlt.entities
+          example: "ACME Corp"
+        consent_id:
+          type: string
+          description: Per-record consent id from consents.consent_migration.chash
+          example: "a1b2c3d4e5"
+        lob_id:
+          type: string
+          description: LOB id from consents.consent_migration (joins to dlt.brands.brandid)
+          example: "1042"
+        brand_name:
+          type: string
+          description: Brand name (part of brandnm before the first underscore). Empty when the lob_id has no matching brand.
+          example: "HDFC"
+        lob_name:
+          type: string
+          description: LOB name (part of brandnm after the first underscore).
+          example: "LOB_NAME"
+        channels:
+          type: array
+          description: "Channel codes for the consent: 1=SMS, 2=Voice."
+          items:
+            type: integer
+          example: [1, 2]
+        channel_labels:
+          type: array
+          description: Human-readable labels matching channels (Unknown for unrecognized codes).
+          items:
+            type: string
+          example: ["SMS", "Voice"]
+        status:
+          type: integer
+          nullable: true
+          description: "Consent status (dnd_status): 0=Pending, 1=Active, 2=Revoked. Null when not set."
+          example: 1
+        status_label:
+          type: string
+          description: Human-readable status label (Unknown when null/unrecognized).
+          example: "Active"
+
+    Entity:
+      type: object
+      required: [pe_id, name, brands, brand_count, consents_count]
+      properties:
+        pe_id:
+          type: string
+          description: Principal entity id from dlt.entities
+          example: "1101234567890123"
+        name:
+          type: string
+          description: Entity display name from dlt.entities
+          example: "ACME Corp"
+        brands:
+          type: array
+          description: |
+            Up to the first two distinct brand names linked to this entity via
+            `consents.consent_migration.lob_id` = `dlt.brands.brandid`. The brand
+            name is the part of `dlt.brands.brandnm` before the first underscore
+            (e.g. `HDFC` from `HDFC_LOB_NAME`). Empty when no brand is linked.
+            Use `brand_count` for the total number of distinct brands.
+          items:
+            type: string
+          example: ["HDFC", "ICICI"]
+        brand_count:
+          type: integer
+          description: Total number of distinct brands linked to this entity.
+          example: 5
+        consents_count:
+          type: integer
+          description: Total number of consent records the subscriber has for this entity.
+          example: 12
+
+    EntityListData:
+      type: object
+      required: [entities, pagination]
+      properties:
+        entities:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entity"
+        pagination:
+          type: object
+          required: [per_page, has_more, next_cursor]
+          properties:
+            per_page:
+              type: integer
+              description: Records per page
+              example: 20
+            has_more:
+              type: boolean
+              description: Whether a further page exists
+              example: true
+            next_cursor:
+              type: string
+              nullable: true
+              description: Opaque cursor to fetch the next page; null when there are no more results
+              example: "MTEwMTIzNDU2Nzg5MDEyMw"
