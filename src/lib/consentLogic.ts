@@ -1,9 +1,38 @@
-import type { Channel, Enterprise, LOB, Brand } from "@/services/types";
+import type { Channel, Enterprise, LOB, Brand, ConsentCounts } from "@/services/types";
 
-/** Human-readable status for a single LOB, including expiry math. */
+/** Resolve API/mock LOB status for counts and bulk actions. */
+export function resolveLobApiStatus(lob: LOB): "pending" | "active" | "revoked" {
+  if (lob.apiStatus) return lob.apiStatus;
+  if (lob.consentEnabled) return "active";
+  if (lob.consentDate) return "revoked";
+  return "pending";
+}
+
+/** Derive consent counts from assembled enterprises (mock / fallback). */
+export function deriveConsentCounts(enterprises: Enterprise[]): ConsentCounts {
+  let pending = 0;
+  let approved = 0;
+  let revoked = 0;
+  for (const ent of enterprises) {
+    for (const brand of ent.brands) {
+      for (const lob of brand.lobs) {
+        const status = resolveLobApiStatus(lob);
+        if (status === "active") approved++;
+        else if (status === "revoked") revoked++;
+        else pending++;
+      }
+    }
+  }
+  return { pending, approved, revoked, total: pending + approved + revoked };
+}
+
 export function getLobStatus(lob: LOB): { label: string; className: string } {
-  if (!lob.consentEnabled) {
-    return { label: "Opted-out", className: "text-destructive" };
+  const status = resolveLobApiStatus(lob);
+  if (status === "pending") {
+    return { label: lob.statusLabel || "Pending", className: "text-primary" };
+  }
+  if (status === "revoked") {
+    return { label: lob.statusLabel || "Opted-out", className: "text-destructive" };
   }
   if (!lob.validTill) {
     return { label: "Opted-in", className: "text-green-600" };
@@ -32,15 +61,20 @@ function formatDate(d: Date): string {
 /** Recompute an enterprise's derived fields from its LOB consent state. */
 export function recomputeEnterprise(ent: Enterprise): void {
   const lobs = ent.brands.flatMap((b) => b.lobs);
-  const activeCount = lobs.filter((l) => l.consentEnabled).length;
-  ent.activeConsents = activeCount;
-  ent.revokedConsents = lobs.length - activeCount;
+  const activeCount = lobs.filter((l) => resolveLobApiStatus(l) === "active").length;
+  const pendingCount = lobs.filter((l) => resolveLobApiStatus(l) === "pending").length;
+  const revokedCount = lobs.filter((l) => resolveLobApiStatus(l) === "revoked").length;
 
-  const hadConsent = lobs.some((l) => l.consentDate);
+  ent.activeConsents = activeCount;
+  ent.revokedConsents = revokedCount;
+
   if (activeCount > 0) {
     ent.status = "active";
     ent.statusLabel = "Opted-in";
-  } else if (hadConsent) {
+  } else if (pendingCount > 0) {
+    ent.status = "pending";
+    ent.statusLabel = "Pending";
+  } else if (revokedCount > 0) {
     ent.status = "revoked";
     ent.statusLabel = "Opted-out";
   } else {
@@ -55,10 +89,24 @@ function findEnterpriseByLob(list: Enterprise[], lobId: string) {
   );
 }
 
+export function findLobContext(
+  list: Enterprise[],
+  lobId: string
+): { enterprise: Enterprise; brand: Brand; lob: LOB } | undefined {
+  for (const enterprise of list) {
+    for (const brand of enterprise.brands) {
+      const lob = brand.lobs.find((l) => l.id === lobId);
+      if (lob) return { enterprise, brand, lob };
+    }
+  }
+  return undefined;
+}
+
 function grant(lob: LOB, channels: Channel[]): void {
   const now = new Date();
   const validTill = new Date(now.getTime() + 365 * 3 * 24 * 60 * 60 * 1000);
   lob.consentEnabled = true;
+  lob.apiStatus = "active";
   lob.consentDate = formatDate(now);
   lob.validTill = formatDate(validTill);
   lob.preferredChannels = channels.length > 0 ? channels : ["SMS"];
@@ -66,6 +114,7 @@ function grant(lob: LOB, channels: Channel[]): void {
 
 function revoke(lob: LOB): void {
   lob.consentEnabled = false;
+  lob.apiStatus = "revoked";
   lob.preferredChannels = [];
 }
 

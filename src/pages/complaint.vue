@@ -14,8 +14,12 @@ import {
 } from "lucide-vue-next";
 import { toast } from "vue-sonner";
 import { scalePop } from "@/lib/motionPresets";
+import { api } from "@/services";
+import { isUseMock } from "@/services/mockConfig";
+import AsyncState from "@/components/AsyncState.vue";
 
 const router = useRouter();
+const useMock = isUseMock();
 
 const communicationModes = ["SMS", "Voice Call", "Robo Call", "Auto Dial Agent"];
 
@@ -31,22 +35,21 @@ const fileInput = ref<HTMLInputElement | null>(null);
 
 const canSubmit = computed(() => !!selectedMode.value && !!uploadedImage.value);
 
-function generateComplaintId() {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-  let id = "CMP-";
-  for (let i = 0; i < 8; i++) id += chars[Math.floor(Math.random() * chars.length)];
-  return id;
-}
-
-function handleSubmit() {
-  if (!canSubmit.value || submitting.value) return;
+async function handleSubmit() {
+  if (!canSubmit.value || submitting.value || !useMock) return;
   submitting.value = true;
-  const id = generateComplaintId();
-  setTimeout(() => {
-    submitting.value = false;
-    complaintId.value = id;
+  try {
+    const complaint = await api.submitComplaint({
+      mode: selectedMode.value,
+      description: description.value.trim(),
+    });
+    complaintId.value = complaint.id;
     submitted.value = true;
-  }, 1200);
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : "Could not submit complaint");
+  } finally {
+    submitting.value = false;
+  }
 }
 
 function handleFileUpload(e: Event) {
@@ -101,6 +104,7 @@ function goBack() {
           </div>
         </div>
         <button
+          v-if="useMock"
           class="rounded-xl bg-primary-foreground/15 p-2.5 transition-colors hover:bg-primary-foreground/25"
           aria-label="Complaint history"
           @click="router.push('/complaint-history')"
@@ -110,9 +114,19 @@ function goBack() {
       </div>
     </div>
 
+    <div v-if="!useMock" class="mt-6 px-5">
+      <AsyncState
+        :loading="false"
+        :error="null"
+        :is-empty="true"
+        empty-title="Complaints are not available yet"
+        empty-message="Spam complaint submission is not supported in this build. Check back when the backend is ready."
+      />
+    </div>
+
     <!-- Success state -->
     <div
-      v-if="submitted"
+      v-else-if="submitted"
       v-motion
       :initial="scalePop.initial"
       :enter="scalePop.enter"

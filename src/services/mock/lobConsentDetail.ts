@@ -47,8 +47,12 @@ export function buildLobConsentDetail(lobId: string): LobConsentDetail | null {
   const lifecycle = [...extras, ...fromActivity];
 
   return {
-    consentDate: lob.consentDate || "—",
-    validTill: lob.validTill || "—",
+    consentDate: lob.requestedOn || lob.consentDate || "—",
+    validTill: lob.consentEnabled
+      ? lob.validTill || "—"
+      : lob.requestedOn || lob.consentDate
+        ? "Awaiting your opt-in"
+        : lob.validTill || "—",
     lifecycle,
   };
 }

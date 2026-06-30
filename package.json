@@ -9,6 +9,8 @@
     "build": "nuxt prepare && nuxt build",
     "preview": "nuxt preview --port 4000",
     "type-check": "nuxt prepare && nuxt typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "clean": "rm -rf .nuxt node_modules/.cache .output",
     "postinstall": "nuxt prepare"
   },
@@ -34,6 +36,7 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "~5.8.3",
     "vite": "7.3.6",
+    "vitest": "^3.2.4",
     "vue-tsc": "^2.2.10"
   },
   "pnpm": {

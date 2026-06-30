@@ -27,13 +27,16 @@ import OtpInput from "@/components/OtpInput.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import { useInstallNudge } from "@/composables/useInstallNudge";
 import { usePwaInstall } from "@/composables/usePwaInstall";
+import { isUseMock } from "@/services/mockConfig";
 import tanlaLogo from "@/assets/logos/tanla.svg";
+
+const useMock = isUseMock();
 
 const router = useRouter();
 const auth = useAuthStore();
 const { openInstallSheet } = useInstallNudge();
 const { isInstalled, isIOS } = usePwaInstall();
-const { phoneNumber } = storeToRefs(auth);
+const { phoneNumber, mobileMasked } = storeToRefs(auth);
 
 const LANGUAGES = [
   "English", "Hindi", "Bengali", "Assamese", "Gujarati", "Kannada",
@@ -42,7 +45,9 @@ const LANGUAGES = [
 ];
 
 const displayPhone = computed(() => {
-  const p = phoneNumber.value || "9876543210";
+  if (!useMock && mobileMasked.value) return mobileMasked.value;
+  const p = phoneNumber.value;
+  if (!p) return "—";
   return p.length === 10 ? `+91 ${p.slice(0, 5)} ${p.slice(5)}` : `+91 ${p}`;
 });
 
@@ -151,7 +156,7 @@ async function logout() {
           </div>
         </div>
         <button
-          v-if="!editing"
+          v-if="useMock && !editing"
           class="rounded-xl bg-primary-foreground/10 p-2 transition-colors hover:bg-primary-foreground/20"
           aria-label="Edit profile"
           @click="handleEdit"
@@ -219,7 +224,7 @@ async function logout() {
     </div>
 
     <!-- Preferences -->
-    <div class="mt-6 px-5">
+    <div v-if="useMock" class="mt-6 px-5">
       <h2 class="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Preferences</h2>
       <div class="overflow-hidden rounded-2xl border border-border/40 bg-card shadow-card">
         <button
@@ -279,6 +284,28 @@ async function logout() {
           <ChevronRight class="h-4 w-4 flex-shrink-0 text-muted-foreground/50" />
         </button>
       </div>
+    </div>
+
+    <div v-else class="mt-6 px-5">
+      <h2 class="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Preferences</h2>
+      <div class="overflow-hidden rounded-2xl border border-border/40 bg-card shadow-card">
+        <button
+          class="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-secondary/50"
+          @click="router.push('/activity')"
+        >
+          <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-muted">
+            <History class="h-[18px] w-[18px] text-foreground" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-card-foreground">Activity History</p>
+            <p class="mt-0.5 text-[11px] text-muted-foreground">Full consent audit trail</p>
+          </div>
+          <ChevronRight class="h-4 w-4 flex-shrink-0 text-muted-foreground/50" />
+        </button>
+      </div>
+      <p class="mt-3 px-1 text-[11px] text-muted-foreground">
+        Name, email, language, and notification preferences are not saved yet in this build.
+      </p>
     </div>
 
     <!-- Support -->

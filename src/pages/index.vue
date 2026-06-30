@@ -14,10 +14,12 @@ import { useBrandStore } from "@/stores/brand";
 import { useNotifications } from "@/composables/useNotifications";
 import { useDndStatus } from "@/composables/useDndStatus";
 import { useAutoScrollCarousel } from "@/composables/useAutoScrollCarousel";
+import { maybeShowInstallNudge } from "@/composables/useInstallNudge";
 import { fadeUp, stagger } from "@/lib/motionPresets";
 import WiselyLogo from "@/components/WiselyLogo.vue";
+import { useConsentCounts } from "@/composables/useConsentCounts";
+import { isUseMock } from "@/services/mockConfig";
 import AsyncState from "@/components/AsyncState.vue";
-
 import type { Enterprise } from "@/services/types";
 
 const router = useRouter();
@@ -27,24 +29,34 @@ const { canCycleBrand } = storeToRefs(brandStore);
 const enterpriseStore = useEnterpriseStore();
 const { enterprises, loading, error } = storeToRefs(enterpriseStore);
 
-const { notifications } = useNotifications();
+const { counts, reload: reloadCounts } = useConsentCounts();
 const { isNotInDnd } = useDndStatus();
 
-onMounted(() => enterpriseStore.ensureLoaded());
+const { notifications } = useNotifications();
 
-const unreadCount = computed(
-  () => (notifications.value ?? []).filter((n) => n.unread).length
-);
+onMounted(() => {
+  void enterpriseStore.ensureLoaded();
+  void reloadCounts();
+  maybeShowInstallNudge();
+});
 
-const activeCount = computed(
-  () => enterprises.value.filter((e) => e.status === "active").length
-);
-const pendingCount = computed(
-  () => enterprises.value.filter((e) => e.status === "pending").length
-);
-const revokedCount = computed(
-  () => enterprises.value.filter((e) => e.status === "revoked").length
-);
+const unreadCount = computed(() => {
+  if (!isUseMock()) return 0;
+  return (notifications.value ?? []).filter((n) => n.unread).length;
+});
+
+const activeCount = computed(() => {
+  if (counts.value) return counts.value.approved;
+  return enterprises.value.filter((e) => e.status === "active").length;
+});
+const pendingCount = computed(() => {
+  if (counts.value) return counts.value.pending;
+  return enterprises.value.filter((e) => e.status === "pending").length;
+});
+const revokedCount = computed(() => {
+  if (counts.value) return counts.value.revoked;
+  return enterprises.value.filter((e) => e.status === "revoked").length;
+});
 
 const quickActions = computed(() => {
   const actions = [

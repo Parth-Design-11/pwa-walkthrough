@@ -1,13 +1,12 @@
 import { defineNuxtConfig } from "nuxt/config";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { loadEnvFile } from "./src/utils/loadEnvFile";
 
 loadEnvFile();
 
-const rootDir = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
 /** Stub for Nuxt manifest composable — avoids Vite #app-manifest pre-transform errors in dev */
-const appManifestStub = join(rootDir, "node_modules/mocked-exports/lib/empty.mjs");
+const appManifestStub = require.resolve("mocked-exports/empty-mjs");
 
 export default defineNuxtConfig({
   srcDir: "src/",

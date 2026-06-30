@@ -82,6 +82,27 @@ export const enterprises: Enterprise[] = [
           },
         ],
       },
+      {
+        id: "b9",
+        name: "HDFC Life",
+        category: "Life Insurance",
+        logo: hdfcLogo,
+        lobs: [
+          {
+            id: "l10",
+            consentId: "mock-consent-l10",
+            name: "Term Insurance",
+            logo: hdfcLogo,
+            consentEnabled: false,
+            requestedOn: "11 Mar 2026",
+            consentDate: "",
+            validTill: "",
+            preferredChannels: [],
+            availableChannels: ["SMS", "Calls", "Both"],
+            perks: ["Policy Updates", "Premium Reminders"],
+          },
+        ],
+      },
     ],
   },
   {

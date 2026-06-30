@@ -52,6 +52,8 @@ Mock mode never hits the BFF — all data stays client-side in `src/services/moc
 | `GET /api/consent/history` | `GET /consent/history` | |
 | `POST /api/consent/manage` | `POST /consent/manage` | |
 | `GET /api/consent/revoke-reasons` | `GET /consent/revoke-reasons` | |
+| `GET /api/consent/count` | `GET /consent/count` | Subscriber consent totals for Home stats |
+| `GET /api/consent/categories` | `GET /consent/categories` | Industry categories for Wallet filters |
 | `POST /api/dnd/status` | `POST /dnd/status` | |
 
 The browser never sees `WALLET_API_BASE_URL` or the bootstrap `otp_flow_token`.
@@ -81,8 +83,11 @@ Debug OTP when API runs with `APP_DEBUG=true`: **`222222`**.
 | `updateLobChannels(lobId, channels)` | `POST /consent/manage` | `action: update_channel`, `channel: sms\|voice\|both` |
 | `revokeBrand(brandId, reasonId?)` | N × `POST /consent/manage` | One call per active LOB `consent_id` |
 | `setEnterpriseConsent(id, enabled, reasonId?)` | N × `POST /consent/manage` | Bulk opt-in/out per LOB |
-| `getNotifications()` | _(none)_ | Returns `[]` in real mode until backend exists |
-| `getComplaints()` | _(none)_ | Returns `[]` in real mode until backend exists |
+| `getConsentCounts()` | `GET /consent/count` | Home stats (`useConsentCounts`); falls back to enterprise aggregation on error |
+| `getConsentCategories()` | `GET /consent/categories` | Wallet industry filter (`useConsentCategories`) |
+| `getNotifications()` | _(none)_ | Returns `[]` in real mode — UI shows empty-unavailable copy |
+| `getComplaints()` | _(none)_ | Returns `[]` in real mode — UI shows empty-unavailable copy |
+| `submitComplaint()` | _(none)_ | Mock only; real mode throws `FeatureUnavailableError` |
 
 ## Other integrated endpoints
 
@@ -107,6 +112,27 @@ Mock QA: `?mockDnd=NotInDnd` (or `FullDnd`, `Promo`, `PartialDnd`) simulates `Dn
 
 All successful JSON responses use `{ success: true, data: … }`. Errors: `{ success: false, error: "…" }`. Handled in [`src/services/http.ts`](src/services/http.ts) on the client and [`src/server/utils/walletClient.ts`](src/server/utils/walletClient.ts) on the BFF.
 
+## Real-mode empty / unavailable UI
+
+| Screen | Real-mode behavior |
+|---|---|
+| Notifications | AsyncState: “No notifications yet” / not available |
+| Complaint (submit) | Form hidden; AsyncState unavailable (no fake IDs) |
+| Complaint history | AsyncState: complaints not available yet |
+| Profile | Phone from `/auth/me` `mobile_masked`; name/email/language/notifications prefs mock-only |
+
+## Screen → endpoint QA checklist
+
+| Screen | Endpoints exercised |
+|---|---|
+| Login | `/auth/bootstrap`, `/auth/send-otp`, `/auth/verify-otp` |
+| Home | `/consent/count`, `/entities`, `/consent/details`, `/dnd/status` |
+| Wallet | `/entities`, `/consent/details`, `/consent/categories`, `/dnd/status` |
+| Enterprise detail | `/consent/manage`, `/consent/revoke-reasons`, `/consent/history` |
+| Activity | `/consent/history` |
+| LOB detail sheet | `/consent/history`, `/consent/details` |
+| Profile | `/auth/me` (phone only) |
+
 ## Not in OpenAPI (deferred)
 
 - Notifications list, complaints list/submit, profile persistence, WebAuthn, onboarding explainer — see `POLISH_BACKLOG.md`.
@@ -120,10 +146,11 @@ pnpm type-check && pnpm build
 With `NUXT_PUBLIC_USE_MOCK=false` and a running Wallet API (reachable from Nitro via `WALLET_API_BASE_URL`):
 
 1. Login: bootstrap → send OTP → verify → session restore on reload
-2. Home / Wallet: entities + consents load
-3. Grant / revoke LOB, channels, bulk brand/entity actions
-4. Activity + LOB detail history
+2. Home stats match `/consent/count`; Wallet filters use `/consent/categories` (no `expiring` tab)
+3. Grant / revoke LOB, channels, bulk brand/entity actions (`consent_id` + `reason_id`)
+4. Activity + LOB detail from `/consent/history` (timeline subtitles from API labels)
 5. DND `NotInDnd` hides pending / new-request UI (no visible DND card)
-6. Operator / tap brand theme applied
+6. Notifications / complaints / profile show empty-unavailable (no fake data)
+7. Operator / tap brand theme applied
 
 Mock QA: `?mockState=loading|error|empty` (mock mode only).

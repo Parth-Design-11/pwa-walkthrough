@@ -35,7 +35,7 @@ export function useInstallNudge() {
   };
 }
 
-/** Call after a successful consent mutation — shows sheet once per device. */
+/** Call on first home visit — shows sheet once per device (skipped if already installed). */
 export function maybeShowInstallNudge() {
   if (isStandalone()) return;
   if (localStorage.getItem(NUDGE_KEY)) return;

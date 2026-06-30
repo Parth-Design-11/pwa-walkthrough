@@ -4,13 +4,16 @@ import { X } from "lucide-vue-next";
 withDefaults(
   defineProps<{
     open: boolean;
-    title: string;
+    title?: string;
     description?: string;
     maxHeight?: string;
+    headerless?: boolean;
   }>(),
   {
+    title: "",
     description: undefined,
     maxHeight: "70vh",
+    headerless: false,
   }
 );
 
@@ -35,18 +38,24 @@ const emit = defineEmits<{
           class="relative flex w-full max-w-lg flex-col rounded-t-2xl bg-card shadow-elevated"
           :style="{ maxHeight }"
         >
-          <div class="flex flex-shrink-0 items-center justify-between px-5 pb-3 pt-5">
-            <div class="min-w-0 flex-1 pr-3">
+          <div class="flex flex-shrink-0 justify-center pt-2.5">
+            <div class="h-1 w-10 rounded-full bg-muted-foreground/25" aria-hidden="true" />
+          </div>
+          <button
+            class="absolute right-4 top-4 z-10 flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-secondary"
+            aria-label="Close"
+            @click="emit('close')"
+          >
+            <X class="h-4 w-4 text-muted-foreground" />
+          </button>
+          <div
+            v-if="!headerless && title"
+            class="flex flex-shrink-0 items-center justify-between px-5 pb-3 pt-1"
+          >
+            <div class="min-w-0 flex-1 pr-10">
               <h3 class="font-display text-base font-bold text-card-foreground">{{ title }}</h3>
               <p v-if="description" class="mt-0.5 text-sm text-muted-foreground">{{ description }}</p>
             </div>
-            <button
-              class="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-secondary"
-              aria-label="Close"
-              @click="emit('close')"
-            >
-              <X class="h-4 w-4 text-muted-foreground" />
-            </button>
           </div>
           <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
             <slot />

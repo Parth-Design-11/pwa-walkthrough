@@ -9,6 +9,8 @@ import type {
   SendOtpInput,
   LobConsentDetail,
   RevokeReason,
+  ConsentCounts,
+  ConsentCategory,
 } from "@/services/types";
 
 export interface SetLobConsentInput {
@@ -37,6 +39,9 @@ export interface ConsentApi {
   getComplaints(): Promise<Complaint[]>;
   getLobConsentDetail(lobId: string): Promise<LobConsentDetail>;
   getRevokeReasons(): Promise<RevokeReason[]>;
+  getConsentCounts(): Promise<ConsentCounts>;
+  getConsentCategories(): Promise<ConsentCategory[]>;
+  submitComplaint(_input: { mode: string; description: string }): Promise<Complaint>;
   // Writes
   setLobConsent(input: SetLobConsentInput): Promise<void>;
   updateLobChannels(lobId: string, channels: Channel[]): Promise<void>;
@@ -79,4 +84,6 @@ export type {
   SendOtpInput,
   LobConsentDetail,
   RevokeReason,
+  ConsentCounts,
+  ConsentCategory,
 };

@@ -1,10 +1,11 @@
-import { recomputeEnterprise } from "@/lib/consentLogic";
+import { recomputeEnterprise, resolveLobApiStatus } from "@/lib/consentLogic";
 import type {
   ActivityItem,
   Channel,
   ConsentLifecycleEvent,
   Enterprise,
   LobConsentDetail,
+  LOB,
 } from "@/services/types";
 import type {
   ConsentHistoryEntry,
@@ -42,27 +43,61 @@ export function channelsToManageValue(channels: Channel[]): "sms" | "voice" | "b
   return "sms";
 }
 
+function formatDisplayDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function formatHistoryDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return (
-    d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) +
+    formatDisplayDate(iso) +
     ` • ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`
   );
 }
 
-function consentEnabledFromStatus(status: number | null): boolean {
-  return status === 1;
+function mapApiStatus(
+  status: number | null
+): { apiStatus: LOB["apiStatus"]; consentEnabled: boolean } {
+  if (status === 1) return { apiStatus: "active", consentEnabled: true };
+  if (status === 2) return { apiStatus: "revoked", consentEnabled: false };
+  return { apiStatus: "pending", consentEnabled: false };
+}
+
+/** Exported for unit tests — maps OpenAPI consent status codes. */
+export function mapConsentApiStatus(status: number | null): LOB["apiStatus"] {
+  return mapApiStatus(status).apiStatus!;
+}
+
+/** Map OpenAPI `channel_labels` (SMS, Voice) to UI channel options. */
+export function apiChannelLabelsToPreferred(labels: string[], codes: number[]): Channel[] {
+  if (labels.length > 0) {
+    const parsed = parseChannelLabels(labels.join(" "));
+    if (parsed.length > 0) return parsed;
+  }
+  return channelCodesToLabels(codes);
 }
 
 function recordToLob(record: ConsentRecord) {
+  const { apiStatus, consentEnabled } = mapApiStatus(record.status);
   return {
     id: record.lob_id,
     name: record.lob_name || record.brand_name || "Line of business",
-    consentEnabled: consentEnabledFromStatus(record.status),
+    consentEnabled,
+    apiStatus,
+    statusLabel: record.status_label,
     consentDate: "",
     validTill: "",
-    preferredChannels: channelCodesToLabels(record.channels),
+    preferredChannels: apiChannelLabelsToPreferred(
+      record.channel_labels,
+      record.channels
+    ),
     availableChannels: [...CHANNEL_OPTIONS],
     perks: [] as string[],
     consentId: record.consent_id,
@@ -70,7 +105,11 @@ function recordToLob(record: ConsentRecord) {
 }
 
 /** Build one Enterprise from entity metadata + its consent records. */
-export function mapEntityToEnterprise(entity: Entity, records: ConsentRecord[]): Enterprise {
+export function mapEntityToEnterprise(
+  entity: Entity,
+  records: ConsentRecord[],
+  industry = entity.brands[0] ?? "General"
+): Enterprise {
   const brandMap = new Map<string, typeof records>();
 
   for (const r of records) {
@@ -85,7 +124,7 @@ export function mapEntityToEnterprise(entity: Entity, records: ConsentRecord[]):
     return {
       id: `${entity.pe_id}-b${idx}`,
       name: displayName,
-      category: recs[0]?.lob_name ?? "General",
+      category: displayName,
       lobs: recs.map(recordToLob),
     };
   });
@@ -93,7 +132,7 @@ export function mapEntityToEnterprise(entity: Entity, records: ConsentRecord[]):
   const ent: Enterprise = {
     id: entity.pe_id,
     name: entity.name,
-    industry: inferIndustry(records),
+    industry,
     status: "pending",
     statusLabel: "Pending",
     tags: [],
@@ -107,15 +146,6 @@ export function mapEntityToEnterprise(entity: Entity, records: ConsentRecord[]):
   return ent;
 }
 
-function inferIndustry(records: ConsentRecord[]): string {
-  if (records.length === 0) return "General";
-  const name = records[0].entity_name.toLowerCase();
-  if (/bank|hdfc|icici|sbi/.test(name)) return "Banking & Financial Services";
-  if (/health|apollo|hospital/.test(name)) return "Healthcare";
-  if (/amazon|flipkart|myntra|swiggy/.test(name)) return "E-Commerce";
-  return "General";
-}
-
 export function mapCategoryId(id: number): string {
   return CATEGORY_BY_ID[id] ?? "General";
 }
@@ -126,14 +156,8 @@ export function historyToActivity(
 ): ActivityItem[] {
   return entries.map((e) => {
     const action = historyActionToActivityAction(e);
-    const title = e.old_label || e.new_label || "Consent";
-    let description = "";
-    if (e.action === "update_status") {
-      description = `Status changed from ${e.old_label} to ${e.new_label}.`;
-      if (e.reason_text) description += ` Reason: ${e.reason_text}`;
-    } else {
-      description = `Channels changed from ${e.old_label} to ${e.new_label}.`;
-    }
+    const title = e.new_label || e.old_label || "Consent";
+    const description = historyEventDescription(e);
 
     return {
       id: e.id,
@@ -156,12 +180,23 @@ function historyActionToActivityAction(
   if (e.action === "update_channel") return "CHANNEL UPDATED";
   if (e.new_label === "Revoked" || e.new_value === "2") return "CONSENT REVOKED";
   if (e.new_label === "Active" || e.new_value === "1") return "CONSENT GRANTED";
+  if (e.new_label === "Pending" || e.new_value === "0") return "PREFERENCE CHANGED";
   return "PREFERENCE CHANGED";
+}
+
+function historyEventDescription(e: ConsentHistoryEntry): string {
+  if (e.action === "update_status") {
+    let text = `Status changed from ${e.old_label || "—"} to ${e.new_label || "—"}.`;
+    if (e.reason_text) text += ` Reason: ${e.reason_text}`;
+    return text;
+  }
+  return `Channels changed from ${e.old_label || "—"} to ${e.new_label || "—"}.`;
 }
 
 export function historyToLobConsentDetail(
   entries: ConsentHistoryEntry[],
-  lobId: string
+  lobId: string,
+  options?: { apiStatus?: LOB["apiStatus"] }
 ): LobConsentDetail {
   const sorted = [...entries].sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
@@ -183,11 +218,14 @@ export function historyToLobConsentDetail(
     reason: e.reason_text,
     date: formatHistoryDate(e.created_at),
     actor: "SELF",
+    description: historyEventDescription(e),
   }));
 
+  const oldest = sorted[sorted.length - 1];
+
   return {
-    consentDate: sorted.length ? formatHistoryDate(sorted[sorted.length - 1].created_at) : "",
-    validTill: "",
+    consentDate: oldest ? formatDisplayDate(oldest.created_at) : "",
+    validTill: options?.apiStatus === "pending" ? "Awaiting your opt-in" : "",
     lifecycle,
   };
 }
@@ -222,7 +260,11 @@ export function consentIdsForBrand(enterprises: Enterprise[], brandId: string): 
     for (const brand of ent.brands) {
       if (brand.id !== brandId) continue;
       return brand.lobs
-        .filter((l) => l.consentEnabled && l.consentId)
+        .filter(
+          (l) =>
+            l.consentId &&
+            (resolveLobApiStatus(l) === "active" || resolveLobApiStatus(l) === "pending")
+        )
         .map((l) => l.consentId!);
     }
   }
@@ -239,7 +281,13 @@ export function consentIdsForEnterprise(
   if (!ent) return [];
   return ent.brands
     .flatMap((b) => b.lobs)
-    .filter((l) => (activeOnly ? l.consentEnabled : !l.consentEnabled) && l.consentId)
+    .filter((l) => {
+      if (!l.consentId) return false;
+      const status = resolveLobApiStatus(l);
+      return activeOnly
+        ? status === "active" || status === "pending"
+        : status === "pending" || status === "revoked";
+    })
     .map((l) => l.consentId!);
 }
 

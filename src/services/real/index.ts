@@ -8,12 +8,16 @@ import {
   historyToLobConsentDetail,
   mapEntityToEnterprise,
 } from "@/services/mappers";
+import { findLobById, deriveConsentCounts } from "@/lib/consentLogic";
+import { FeatureUnavailableError } from "@/services/errors";
 import type {
   ConsentDetailData,
   ConsentManageRequest,
   EntityListData,
   ConsentHistoryData,
   RevokeReasonsData,
+  ConsentCountData,
+  ConsentCategoriesData,
 } from "@/services/openapiTypes";
 import * as walletAuth from "@/services/walletAuth";
 import type { ConsentApi } from "@/services";
@@ -83,14 +87,36 @@ export const realApi: ConsentApi = {
     if (!consentId) {
       throw new Error("Consent not found for this line of business.");
     }
+    const lob = findLobById(enterpriseCache, lobId);
     const qs = new URLSearchParams({ consent_id: consentId, limit: "50" });
     const data = await apiRequest<ConsentHistoryData>(`/consent/history?${qs}`);
-    return historyToLobConsentDetail(data.history, lobId);
+    return historyToLobConsentDetail(data.history, lobId, {
+      apiStatus: lob?.apiStatus,
+    });
   },
 
   getRevokeReasons: async () => {
     const data = await apiRequest<RevokeReasonsData>("/consent/revoke-reasons");
     return data.reasons;
+  },
+
+  getConsentCounts: async () => {
+    const data = await apiRequest<ConsentCountData>("/consent/count");
+    return {
+      pending: data.counts.pending,
+      approved: data.counts.approved,
+      revoked: data.counts.revoked,
+      total: data.counts.total,
+    };
+  },
+
+  getConsentCategories: async () => {
+    const data = await apiRequest<ConsentCategoriesData>("/consent/categories");
+    return data.categories;
+  },
+
+  submitComplaint: async () => {
+    throw new FeatureUnavailableError("Complaints are not available yet.");
   },
 
   setLobConsent: async ({ lobId, enabled, channels, reasonId }) => {

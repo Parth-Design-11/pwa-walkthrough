@@ -22,6 +22,14 @@ export class OtpRateLimitError extends Error {
   }
 }
 
+/** Thrown when a feature has no backend API yet (real mode). */
+export class FeatureUnavailableError extends Error {
+  constructor(message = "This feature is not available yet.") {
+    super(message);
+    this.name = "FeatureUnavailableError";
+  }
+}
+
 /** Thrown when an opt-out action exceeds the daily limit for one or more LOBs. */
 export class OptOutLimitError extends Error {
   readonly lobIds: string[];

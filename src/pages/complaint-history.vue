@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { ArrowLeft, Clock, CheckCircle2, XCircle } from "lucide-vue-next";
 import { useComplaints } from "@/composables/useComplaints";
+import { isUseMock } from "@/services/mockConfig";
 import AsyncState from "@/components/AsyncState.vue";
 import type { ComplaintStatus } from "@/services/types";
 
@@ -11,6 +12,15 @@ const { complaints, loading, error, reload } = useComplaints();
 
 const isEmpty = computed(
   () => !loading.value && !error.value && (complaints.value?.length ?? 0) === 0
+);
+
+const emptyTitle = computed(() =>
+  isUseMock() ? "No complaints raised yet" : "Complaints are not available yet"
+);
+const emptyMessage = computed(() =>
+  isUseMock()
+    ? "Complaints you submit will be tracked here."
+    : "Complaint history is not supported in this build yet."
 );
 
 const statusConfig: Record<
@@ -59,8 +69,8 @@ function goBack() {
         :loading="loading"
         :error="error"
         :is-empty="isEmpty"
-        empty-title="No complaints raised yet"
-        empty-message="Complaints you submit will be tracked here."
+        :empty-title="emptyTitle"
+        :empty-message="emptyMessage"
         @retry="reload"
       >
         <div

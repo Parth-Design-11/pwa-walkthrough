@@ -8,7 +8,6 @@ import {
   applyBrandRevoke,
   applyEnterpriseConsent,
 } from "@/lib/consentLogic";
-import { maybeShowInstallNudge } from "@/composables/useInstallNudge";
 
 /**
  * Shared consent data, loaded once via the service layer and reused across
@@ -35,8 +34,9 @@ export const useEnterpriseStore = defineStore("enterprises", () => {
   }
 
   /** Load once unless a reload is forced (e.g. retry). */
-  function ensureLoaded() {
-    if (!loaded.value && !loading.value) void load();
+  function ensureLoaded(): Promise<void> {
+    if (loaded.value) return Promise.resolve();
+    return load();
   }
 
   /**
@@ -56,7 +56,6 @@ export const useEnterpriseStore = defineStore("enterprises", () => {
     enterprises.value = draft;
     try {
       await persist();
-      maybeShowInstallNudge();
     } catch (e) {
       enterprises.value = snapshot;
       throw e;

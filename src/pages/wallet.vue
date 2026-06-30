@@ -5,6 +5,8 @@ import { storeToRefs } from "pinia";
 import { Search, History, X, SlidersHorizontal } from "lucide-vue-next";
 import { useEnterpriseStore } from "@/stores/enterprises";
 import { useDndStatus } from "@/composables/useDndStatus";
+import { useConsentCategories } from "@/composables/useConsentCategories";
+import { isUseMock } from "@/services/mockConfig";
 import AsyncState from "@/components/AsyncState.vue";
 import BottomSheet from "@/components/BottomSheet.vue";
 import { stagger } from "@/lib/motionPresets";
@@ -18,7 +20,23 @@ const router = useRouter();
 const enterpriseStore = useEnterpriseStore();
 const { enterprises, loading, error } = storeToRefs(enterpriseStore);
 const { isNotInDnd } = useDndStatus();
-onMounted(() => enterpriseStore.ensureLoaded());
+const { categories, reload: reloadCategories } = useConsentCategories();
+onMounted(() => {
+  void enterpriseStore.ensureLoaded();
+  void reloadCategories();
+});
+
+const statusOrder = computed<Record<string, number>>(() => {
+  const order: Record<string, number> = { pending: 0, active: 1, revoked: 2 };
+  if (isUseMock()) order.expiring = 1;
+  return order;
+});
+const statusBadgeStyle: Record<ConsentStatus, string> = {
+  active: "bg-green-500/10 text-green-600",
+  expiring: "bg-amber-500/10 text-amber-600",
+  pending: "bg-amber-500/10 text-amber-600",
+  revoked: "bg-red-500/10 text-red-600",
+};
 
 const initialFilter = (route.query.filter as Filter) || "all";
 const filter = ref<Filter>(
@@ -33,14 +51,6 @@ const selectedIndustries = ref<string[]>([]);
 const selectedChannels = ref<string[]>([]);
 const draftIndustries = ref<string[]>([]);
 const draftChannels = ref<string[]>([]);
-
-const statusOrder: Record<string, number> = { pending: 0, active: 1, expiring: 1, revoked: 2 };
-const statusBadgeStyle: Record<ConsentStatus, string> = {
-  active: "bg-green-500/10 text-green-600",
-  expiring: "bg-amber-500/10 text-amber-600",
-  pending: "bg-amber-500/10 text-amber-600",
-  revoked: "bg-red-500/10 text-red-600",
-};
 
 interface ComputedEnterprise extends Enterprise {
   preferredChannels: string[];
@@ -59,9 +69,12 @@ const computedList = computed<ComputedEnterprise[]>(() =>
   })
 );
 
-const allIndustries = computed(() =>
-  [...new Set(enterprises.value.map((e) => e.industry))].sort()
-);
+const allIndustries = computed(() => {
+  if (!isUseMock() && categories.value?.length) {
+    return categories.value.map((c) => c.name).sort();
+  }
+  return [...new Set(enterprises.value.map((e) => e.industry))].sort();
+});
 const allChannels = computed(() => {
   const set = new Set<string>();
   enterprises.value.forEach((e) =>
@@ -75,6 +88,13 @@ const allChannels = computed(() => {
 const activeFilterCount = computed(
   () => selectedIndustries.value.length + selectedChannels.value.length
 );
+
+function matchesIndustry(ent: Enterprise, selected: string[]): boolean {
+  if (selected.length === 0) return true;
+  if (selected.includes(ent.industry)) return true;
+  const haystack = `${ent.name} ${ent.industry}`.toLowerCase();
+  return selected.some((cat) => haystack.includes(cat.toLowerCase()));
+}
 
 function toggleDraftChannel(ch: string) {
   draftChannels.value = draftChannels.value.includes(ch)
@@ -150,7 +170,7 @@ const filtered = computed(() =>
     .filter((e) => {
       if (filter.value !== "all" && e.status !== filter.value) return false;
       if (search.value && !e.name.toLowerCase().includes(search.value.toLowerCase())) return false;
-      if (selectedIndustries.value.length > 0 && !selectedIndustries.value.includes(e.industry)) return false;
+      if (selectedIndustries.value.length > 0 && !matchesIndustry(e, selectedIndustries.value)) return false;
       if (
         selectedChannels.value.length > 0 &&
         !selectedChannels.value.some((ch) => e.preferredChannels.includes(ch))
@@ -158,7 +178,7 @@ const filtered = computed(() =>
         return false;
       return true;
     })
-    .sort((a, b) => (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99))
+    .sort((a, b) => (statusOrder.value[a.status] ?? 99) - (statusOrder.value[b.status] ?? 99))
 );
 
 const isEmpty = computed(() => !loading.value && !error.value && filtered.value.length === 0);

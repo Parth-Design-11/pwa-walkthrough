@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { ArrowLeft } from "lucide-vue-next";
 import { useNotifications } from "@/composables/useNotifications";
+import { isUseMock } from "@/services/mockConfig";
 import AsyncState from "@/components/AsyncState.vue";
 import BrandLogo from "@/components/BrandLogo.vue";
 
@@ -10,7 +11,16 @@ const router = useRouter();
 const { notifications, loading, error, reload } = useNotifications();
 
 const isEmpty = computed(
-  () => !!notifications.value && notifications.value.length === 0
+  () => !loading.value && !error.value && (notifications.value?.length ?? 0) === 0
+);
+
+const emptyTitle = computed(() =>
+  isUseMock() ? "No notifications" : "No notifications yet"
+);
+const emptyMessage = computed(() =>
+  isUseMock()
+    ? "You're all caught up — new alerts will appear here."
+    : "Notifications are not available yet. Consent alerts will appear here when the backend is ready."
 );
 
 function goBack() {
@@ -46,8 +56,8 @@ function goBack() {
         :loading="loading"
         :error="error"
         :is-empty="isEmpty"
-        empty-title="No notifications"
-        empty-message="You're all caught up — new alerts will appear here."
+        :empty-title="emptyTitle"
+        :empty-message="emptyMessage"
         @retry="reload"
       >
         <div class="space-y-2.5">

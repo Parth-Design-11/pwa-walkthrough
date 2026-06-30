@@ -16,13 +16,21 @@ export interface LOB {
   name: string;
   logo?: string;
   consentEnabled: boolean;
+  /** Mock-only: date enterprise uploaded request before user opts in. */
+  requestedOn?: string;
   consentDate: string;
+  /** Mock-only: expiry date; not provided by Wallet API. */
   validTill: string;
   preferredChannels: Channel[];
   availableChannels: Channel[];
+  /** Mock-only: marketing perks shown on enterprise detail. */
   perks: string[];
   /** Backend row id for the user's consent on this LOB (real API only). */
   consentId?: string;
+  /** OpenAPI status: 0=Pending, 1=Active, 2=Revoked. Set by real mapper. */
+  apiStatus?: "pending" | "active" | "revoked";
+  /** Human-readable status from API `status_label`. */
+  statusLabel?: string;
 }
 
 export interface Brand {
@@ -45,6 +53,7 @@ export interface Enterprise {
   industry: string;
   status: ConsentStatus;
   statusLabel: string;
+  /** Mock-only: promotional tags on enterprise cards. */
   tags: EnterpriseTag[];
   contextInfo: string;
   activeConsents: number;
@@ -115,6 +124,8 @@ export interface ConsentLifecycleEvent {
   reason?: string;
   date: string;
   actor: ActivityActor;
+  /** Human-readable detail from API history labels / reason. */
+  description?: string;
 }
 
 export interface LobConsentDetail {
@@ -127,4 +138,18 @@ export interface LobConsentDetail {
 export interface RevokeReason {
   id: string;
   reason: string;
+}
+
+/** Subscriber consent counts from GET /consent/count. */
+export interface ConsentCounts {
+  pending: number;
+  approved: number;
+  revoked: number;
+  total: number;
+}
+
+/** Industry category from GET /consent/categories. */
+export interface ConsentCategory {
+  id: number;
+  name: string;
 }

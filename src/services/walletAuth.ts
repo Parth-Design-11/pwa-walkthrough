@@ -10,6 +10,9 @@ import type {
 } from "@/services/openapiTypes";
 import { setAccessToken, clearAccessToken } from "@/services/tokenStore";
 
+/** Debug OTP when Wallet API runs with `APP_DEBUG=true` (see `openapi.yaml`). */
+export const WALLET_DEBUG_OTP = "222222";
+
 let bootstrapData: Omit<BootstrapData, "otp_flow_token"> | null = null;
 
 export function getBootstrapData(): Omit<BootstrapData, "otp_flow_token"> | null {

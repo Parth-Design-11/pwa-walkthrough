@@ -334,6 +334,8 @@ async function onApproveAll() {
           :lob-id="viewLobDetailId"
           :enterprises="enterprises"
           @close="viewLobDetailId = null"
+          @opt-in="onToggleLob"
+          @opt-out="onToggleLob"
         />
       </template>
     </AsyncState>

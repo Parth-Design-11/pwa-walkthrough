@@ -11,6 +11,7 @@ import { api } from "@/services";
 import { isUseMock } from "@/services/mockConfig";
 import { useAppEnv } from "@/composables/useAppEnv";
 import * as walletAuth from "@/services/walletAuth";
+import { WALLET_DEBUG_OTP } from "@/services/walletAuth";
 import {
   InvalidPhoneError,
   OtpInvalidError,
@@ -37,8 +38,7 @@ type Step = "phone" | "otp";
 const { useMock } = useAppEnv();
 
 const MOCK_VALID_OTP = "123456";
-const REAL_DEBUG_OTP = "222222";
-const demoOtp = computed(() => (useMock.value ? MOCK_VALID_OTP : REAL_DEBUG_OTP));
+const demoOtp = computed(() => (useMock.value ? MOCK_VALID_OTP : WALLET_DEBUG_OTP));
 const RESEND_COOLDOWN_SEC = 30;
 const bootstrapError = ref<string | null>(null);
 const bootstrapping = ref(!useMock.value);
@@ -258,21 +258,21 @@ async function handleVerify() {
           </p>
 
           <!-- Prefilled from ?phone= — show number + change option -->
-          <div v-if="showPhoneConfirm" class="space-y-4">
+          <div v-if="showPhoneConfirm">
             <div
-              class="flex items-center justify-center rounded-xl border border-border bg-card px-4 py-4 shadow-card"
+              class="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-4 shadow-card"
             >
               <span class="font-display text-lg font-bold tabular-nums tracking-wide text-card-foreground">
                 {{ displayPhone }}
               </span>
+              <button
+                type="button"
+                class="shrink-0 text-xs font-semibold text-primary"
+                @click="startChangePhone"
+              >
+                Change number
+              </button>
             </div>
-            <button
-              type="button"
-              class="w-full text-center text-xs font-semibold text-primary"
-              @click="startChangePhone"
-            >
-              Change number
-            </button>
           </div>
 
           <!-- No URL phone, or user chose to change -->

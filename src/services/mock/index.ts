@@ -1,6 +1,7 @@
 import { simulateRequest } from "@/services/mockConfig";
-import { InvalidPhoneError, OtpInvalidError } from "@/services/errors";
+import { InvalidPhoneError, OtpInvalidError, FeatureUnavailableError } from "@/services/errors";
 import { isValidIndianPhone } from "@/lib/phoneUtils";
+import { deriveConsentCounts } from "@/lib/consentLogic";
 import {
   enterprises,
   activityLog,
@@ -72,6 +73,29 @@ export const mockApi: ConsentApi = {
       { id: "2", reason: "I no longer use this service or product" },
       { id: "3", reason: "I don't recall giving this consent" },
     ]),
+
+  getConsentCounts: () =>
+    simulateRequest(() => deriveConsentCounts(enterprises)),
+
+  getConsentCategories: () =>
+    simulateRequest(() => {
+      const names = [...new Set(enterprises.map((e) => e.industry).filter(Boolean))];
+      return names.map((name, index) => ({ id: index + 1, name }));
+    }),
+
+  submitComplaint: ({ mode, description }) =>
+    simulateRequest(() => {
+      const id = `CMP-${Date.now().toString(36).toUpperCase()}`;
+      const complaint = {
+        id,
+        mode,
+        description,
+        date: formatNow(),
+        status: "under_review" as const,
+      };
+      complaints.unshift(complaint);
+      return complaint;
+    }),
 
   setLobConsent: ({ lobId, enabled, channels, reasonId }) =>
     simulateWrite(() => {
