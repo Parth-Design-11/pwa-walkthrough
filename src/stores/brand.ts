@@ -10,6 +10,34 @@ export type Brand = "jio" | "airtel" | "vi" | "generic";
 const BRANDS: Brand[] = ["jio", "airtel", "vi", "generic"];
 const STORAGE_KEY = "brand";
 
+function hexToHsl(hex: string): string {
+  const cleaned = hex.replace("#", "");
+  if (cleaned.length !== 6) return "0 0% 50%";
+  const r = Number.parseInt(cleaned.slice(0, 2), 16) / 255;
+  const g = Number.parseInt(cleaned.slice(2, 4), 16) / 255;
+  const b = Number.parseInt(cleaned.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r:
+        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        break;
+      case g:
+        h = ((b - r) / d + 2) / 6;
+        break;
+      default:
+        h = ((r - g) / d + 4) / 6;
+    }
+  }
+  return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+}
+
 /**
  * Owns the active operator brand. In real mode, driven by bootstrap tap_code
  * and GET /operator after login. In mock mode, user can cycle brands manually.
@@ -24,7 +52,7 @@ export const useBrandStore = defineStore("brand", () => {
 
   function applyDataBrand(b: Brand) {
     if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("data-brand", b);
+      document.documentElement.dataset.brand = b;
     }
     if (typeof localStorage !== "undefined") {
       localStorage.setItem(STORAGE_KEY, b);
@@ -43,34 +71,6 @@ export const useBrandStore = defineStore("brand", () => {
         `linear-gradient(135deg, ${theme.gradient_start}, ${theme.gradient_end})`
       );
     }
-  }
-
-  function hexToHsl(hex: string): string {
-    const cleaned = hex.replace("#", "");
-    if (cleaned.length !== 6) return "0 0% 50%";
-    const r = parseInt(cleaned.slice(0, 2), 16) / 255;
-    const g = parseInt(cleaned.slice(2, 4), 16) / 255;
-    const b = parseInt(cleaned.slice(4, 6), 16) / 255;
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    let h = 0;
-    let s = 0;
-    const l = (max + min) / 2;
-    if (max !== min) {
-      const d = max - min;
-      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-      switch (max) {
-        case r:
-          h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-          break;
-        case g:
-          h = ((b - r) / d + 2) / 6;
-          break;
-        default:
-          h = ((r - g) / d + 4) / 6;
-      }
-    }
-    return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
   }
 
   applyDataBrand(brand.value);

@@ -12,17 +12,12 @@
  * These are honored ONLY when mock mode is on. With real APIs they are ignored.
  */
 
-/** Whether mock data is active (from runtimeConfig / NUXT_PUBLIC_USE_MOCK). */
-export function isUseMock(): boolean {
-  try {
-    return useRuntimeConfig().public.useMock !== false;
-  } catch {
-    return import.meta.env.NUXT_PUBLIC_USE_MOCK !== "false";
-  }
-}
+import { getAppEnv } from "@/config/appEnv";
 
-/** @deprecated Use isUseMock() — kept for gradual migration */
-export const USE_MOCK = import.meta.env.NUXT_PUBLIC_USE_MOCK !== "false";
+/** Whether mock data is active (from cached `.env` / runtimeConfig). */
+export function isUseMock(): boolean {
+  return getAppEnv().useMock;
+}
 
 export type MockState = "success" | "loading" | "error" | "empty";
 
@@ -35,10 +30,10 @@ interface MockParams {
 }
 
 function readParams(): MockParams {
-  if (typeof window === "undefined") {
+  if (globalThis.window === undefined) {
     return { state: "success", latency: DEFAULT_LATENCY_MS, failRate: 0 };
   }
-  const p = new URLSearchParams(window.location.search);
+  const p = new URLSearchParams(globalThis.window.location.search);
   const rawState = p.get("mockState");
   const state: MockState =
     rawState === "loading" ||

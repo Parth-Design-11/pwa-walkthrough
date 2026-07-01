@@ -1,11 +1,13 @@
+import { storeToRefs } from "pinia";
+import { useAppEnvStore } from "@/stores/appEnv";
+
 /**
- * App env from Nuxt runtimeConfig (populated from `.env` at startup).
- * Prefer this over reading import.meta.env directly in components/stores.
+ * Reactive app env from the Pinia store (hydrated at startup from `.env`).
+ * Prefer this over reading `import.meta.env` or `process.env` in UI code.
  */
 export function useAppEnv() {
-  const config = useRuntimeConfig();
+  const store = useAppEnvStore();
+  const { useMock, walletApiConfigured, mode, details, loaded } = storeToRefs(store);
 
-  const useMock = computed(() => config.public.useMock !== false);
-
-  return { useMock };
+  return { useMock, walletApiConfigured, mode, details, loaded, env: details };
 }

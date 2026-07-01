@@ -10,8 +10,8 @@ import {
 import type { DndStatusData } from "@/services/openapiTypes";
 
 function readMockDndParam(): DndStatusData | null {
-  if (typeof window === "undefined") return null;
-  const raw = new URLSearchParams(window.location.search).get("mockDnd");
+  if (globalThis.window === undefined) return null;
+  const raw = new URLSearchParams(globalThis.window.location.search).get("mockDnd");
   if (!raw) return null;
   if (raw in DND_STATUS_SAMPLES) {
     return DND_STATUS_SAMPLES[raw as DndStatusLabel];
@@ -43,13 +43,14 @@ export function useDndStatus() {
     shared = { dnd: data, loading, error, reload };
   }
 
-  const isNotInDnd = computed(() => isNotInDndStatus(shared!.dnd.value ?? null));
+  const state = shared;
+  const isNotInDnd = computed(() => isNotInDndStatus(state.dnd.value ?? null));
 
   return {
-    dnd: shared.dnd,
-    loading: shared.loading,
-    error: shared.error,
-    reload: shared.reload,
+    dnd: state.dnd,
+    loading: state.loading,
+    error: state.error,
+    reload: state.reload,
     isNotInDnd,
   };
 }

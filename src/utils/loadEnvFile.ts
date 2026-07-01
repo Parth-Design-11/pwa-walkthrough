@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-/** Load `.env` into `process.env` before Nuxt reads runtimeConfig (nuxt.config only). */
-export function loadEnvFile(): void {
-  const envPath = resolve(process.cwd(), ".env");
-  if (!existsSync(envPath)) return;
+const ENV_FILES = [".env", ".env.local"] as const;
 
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+function parseEnvLines(content: string): Array<[string, string]> {
+  const pairs: Array<[string, string]> = [];
+
+  for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
 
@@ -23,8 +23,28 @@ export function loadEnvFile(): void {
       value = value.slice(1, -1);
     }
 
-    if (!(key in process.env)) {
+    pairs.push([key, value]);
+  }
+
+  return pairs;
+}
+
+function applyEnvFile(filename: string, override: boolean): void {
+  const envPath = resolve(process.cwd(), filename);
+  if (!existsSync(envPath)) return;
+
+  for (const [key, value] of parseEnvLines(readFileSync(envPath, "utf8"))) {
+    if (override || !(key in process.env)) {
       process.env[key] = value;
     }
   }
+}
+
+/**
+ * Load `.env` then `.env.local` into `process.env` before Nuxt reads runtimeConfig.
+ * Server/build only — do not import from client-side code (uses `node:fs`).
+ */
+export function loadEnvFile(): void {
+  applyEnvFile(ENV_FILES[0], false);
+  applyEnvFile(ENV_FILES[1], true);
 }
