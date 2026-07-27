@@ -15,16 +15,16 @@
     --popover: 0 0% 100%;
     --popover-foreground: 220 30% 15%;
 
-    --primary: 222 72% 55%;
+    --primary: 226 71% 53%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 20% 95%;
-    --secondary-foreground: 220 30% 15%;
+    --secondary: 222 30% 96%;
+    --secondary-foreground: 224 40% 20%;
 
-    --muted: 210 15% 93%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 220 24% 95%;
+    --muted-foreground: 222 14% 46%;
 
-    --accent: 222 72% 55%;
+    --accent: 210 90% 55%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 70% 55%;
@@ -36,9 +36,9 @@
     --success: 152 60% 42%;
     --success-foreground: 0 0% 100%;
 
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 222 72% 55%;
+    --border: 222 20% 90%;
+    --input: 222 20% 90%;
+    --ring: 226 71% 53%;
 
     --radius: 1rem;
 
@@ -52,11 +52,11 @@
     --sidebar-ring: 217.2 91.2% 59.8%;
 
     /* Custom tokens */
-    --hero-gradient: hsl(222 72% 55%);
-    --card-header-gradient: hsl(222 72% 55%);
-    --chip-active: 222 72% 55%;
-    --brand-primary: 222 72% 55%;
-    --brand-primary-dark: 228 70% 45%;
+    --hero-gradient: linear-gradient(135deg, hsl(231 78% 55%) 0%, hsl(224 76% 48%) 45%, hsl(205 88% 52%) 100%);
+    --card-header-gradient: linear-gradient(135deg, hsl(231 78% 55%) 0%, hsl(210 85% 53%) 100%);
+    --chip-active: 226 71% 53%;
+    --brand-primary: 226 71% 53%;
+    --brand-primary-dark: 230 72% 44%;
     --frosted-bg: rgba(255, 255, 255, 0.82);
     --frosted-border: rgba(255, 255, 255, 0.5);
     --shadow-card: 0 1px 2px rgba(0,0,0,0.05), 0 4px 12px rgba(0,0,0,0.03), 0 12px 24px rgba(0,0,0,0.02);
@@ -104,16 +104,16 @@
     --accent: 0 100% 45%;
   }
 
-  /* Generic brand - neutral blue */
+  /* Consent OS brand - premium blue (default, non-operator) */
   :root[data-brand="generic"] {
-    --hero-gradient: hsl(222 72% 55%);
-    --card-header-gradient: hsl(222 72% 55%);
-    --chip-active: 222 72% 55%;
-    --brand-primary: 222 72% 55%;
-    --brand-primary-dark: 228 70% 45%;
-    --primary: 222 72% 55%;
-    --ring: 222 72% 55%;
-    --accent: 222 72% 55%;
+    --hero-gradient: linear-gradient(135deg, hsl(231 78% 55%) 0%, hsl(224 76% 48%) 45%, hsl(205 88% 52%) 100%);
+    --card-header-gradient: linear-gradient(135deg, hsl(231 78% 55%) 0%, hsl(210 85% 53%) 100%);
+    --chip-active: 226 71% 53%;
+    --brand-primary: 226 71% 53%;
+    --brand-primary-dark: 230 72% 44%;
+    --primary: 226 71% 53%;
+    --ring: 226 71% 53%;
+    --accent: 210 90% 55%;
   }
 
   .dark {

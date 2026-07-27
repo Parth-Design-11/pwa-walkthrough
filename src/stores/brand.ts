@@ -43,12 +43,12 @@ function hexToHsl(hex: string): string {
  * and GET /operator after login. In mock mode, user can cycle brands manually.
  */
 export const useBrandStore = defineStore("brand", () => {
-  const stored = (typeof localStorage !== "undefined" &&
-    (localStorage.getItem(STORAGE_KEY) as Brand)) as Brand | null;
-  const brand = ref<Brand>(stored && BRANDS.includes(stored) ? stored : "airtel");
+  // Consent OS uses a single premium blue theme; operator theming is not applied
+  // in this experience, so we lock the brand to the neutral blue ("generic").
+  const brand = ref<Brand>("generic");
   const serverTheme = ref<BrandTheme | null>(null);
 
-  const canCycleBrand = computed(() => isUseMock());
+  const canCycleBrand = computed(() => false);
 
   function applyDataBrand(b: Brand) {
     if (typeof document !== "undefined") {

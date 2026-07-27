@@ -16,7 +16,7 @@ import { useDndStatus } from "@/composables/useDndStatus";
 import { useAutoScrollCarousel } from "@/composables/useAutoScrollCarousel";
 import { maybeShowInstallNudge } from "@/composables/useInstallNudge";
 import { fadeUp, stagger } from "@/lib/motionPresets";
-import WiselyLogo from "@/components/WiselyLogo.vue";
+import ConsentOsLogo from "@/components/ConsentOsLogo.vue";
 import { useConsentCounts } from "@/composables/useConsentCounts";
 import { isUseMock } from "@/services/mockConfig";
 import AsyncState from "@/components/AsyncState.vue";
@@ -136,7 +136,7 @@ useAutoScrollCarousel(carouselTrack);
           @click="canCycleBrand && brandStore.cycleBrand()"
         >
           <div class="flex h-9 w-9 items-center justify-center rounded-full bg-primary">
-            <WiselyLogo class="h-5 w-5" color="#ffffff" />
+            <ConsentOsLogo class="h-5 w-5" color="#ffffff" />
           </div>
         </button>
         <div>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-definePageMeta({ public: true });
+definePageMeta({ public: true, layout: "auth" });
 
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
-import { AlertCircle, ShieldCheck } from "lucide-vue-next";
+import { AlertCircle, ShieldCheck, Check, ArrowLeft } from "lucide-vue-next";
 import { useBrandStore } from "@/stores/brand";
 import { useAuthStore } from "@/stores/auth";
 import { api } from "@/services";
@@ -18,7 +18,7 @@ import {
   OtpRateLimitError,
 } from "@/services/errors";
 import { isValidIndianPhone, maskPhone, normalizePhoneInput } from "@/lib/phoneUtils";
-import WiselyLogo from "@/components/WiselyLogo.vue";
+import ConsentOsLogo from "@/components/ConsentOsLogo.vue";
 import OtpInput from "@/components/OtpInput.vue";
 import PhoneInput from "@/components/PhoneInput.vue";
 
@@ -63,6 +63,14 @@ const brandConfig: Record<string, { name: string; logo: string | null }> = {
   generic: { name: "Consent", logo: null },
 };
 const config = computed(() => brandConfig[brand.value]);
+
+const highlights = [
+  "See exactly which enterprises claim permission to contact you",
+  "Approve or revoke per brand, product and channel",
+  "Report anything you don't recognise, in seconds",
+  "Your number is masked — controls, not a database",
+];
+
 const otpFilled = computed(() => otp.value.length === 6);
 const phoneValid = computed(() => isValidIndianPhone(phone.value));
 const maskedPhone = computed(() => maskPhone(phone.value));
@@ -173,7 +181,8 @@ async function handleVerify() {
   otpError.value = null;
   try {
     await auth.verifyAndLogin(phone.value, otp.value);
-    router.replace("/");
+    const redirect = route.query.redirect;
+    router.replace(typeof redirect === "string" && redirect ? redirect : "/wallet/overview");
   } catch (e) {
     if (e instanceof OtpInvalidError) {
       otpError.value = e.message;
@@ -188,206 +197,215 @@ async function handleVerify() {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col overflow-hidden bg-background">
-    <!-- Top -->
-    <div class="hero-gradient relative overflow-hidden rounded-b-[2rem] px-6 pb-10 pt-14 text-left">
-      <div class="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-primary-foreground/10" />
-      <div class="absolute -bottom-6 -left-6 h-20 w-20 rounded-full bg-primary-foreground/[0.08]" />
+  <div class="grid min-h-screen lg:grid-cols-[1.05fr_1fr] xl:grid-cols-[1.2fr_1fr]">
+    <!-- LEFT · platform info (desktop only) -->
+    <aside class="hero-gradient relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      <!-- decorative -->
+      <div class="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-primary-foreground/10" />
+      <div class="pointer-events-none absolute -bottom-20 -left-16 h-64 w-64 rounded-full bg-primary-foreground/[0.07]" />
+      <div class="pointer-events-none absolute right-1/4 top-1/3 h-40 w-40 rounded-full bg-primary-foreground/[0.05] blur-2xl" />
 
-      <div class="mb-5">
+      <!-- brand -->
+      <div class="relative flex w-fit items-center gap-3">
         <div
-          class="flex w-fit items-center gap-3"
-          :class="canCycleBrand ? 'cursor-pointer' : ''"
-          @click="canCycleBrand && brandStore.cycleBrand()"
+          class="flex h-12 w-12 items-center justify-center rounded-xl border border-primary-foreground/20 bg-primary-foreground/15"
         >
-          <img
-            v-if="config.logo"
-            :src="config.logo"
-            :alt="config.name"
-            :class="[
-              'h-14 w-14 border border-primary-foreground/20 bg-primary-foreground/15 object-contain p-1.5',
-              brand === 'jio' ? 'rounded-full' : 'rounded-xl',
-            ]"
-          />
-          <div
-            v-else
-            class="flex h-14 w-14 items-center justify-center rounded-xl border border-primary-foreground/20 bg-primary-foreground/15"
-          >
-            <WiselyLogo class="h-7 w-7" color="#ffffff" />
-          </div>
-          <div class="leading-none">
-            <span class="block font-display text-base font-bold leading-tight text-primary-foreground">
-              Consent Wallet
-            </span>
-            <span class="text-[11px] leading-tight text-primary-foreground/70">
-              Stop spam. Stay in control.
-            </span>
-          </div>
+          <ConsentOsLogo class="h-6 w-6" color="#ffffff" />
+        </div>
+        <div class="leading-none">
+          <span class="block font-display text-base font-bold text-primary-foreground">Consent OS</span>
+          <span class="text-[11px] text-primary-foreground/70">Your number. Your choices.</span>
         </div>
       </div>
 
-      <h2 class="font-display text-lg font-bold leading-tight text-primary-foreground">
-        <template v-if="step === 'phone'">
-          <template v-if="showPhoneConfirm">
-            Confirm your mobile number<br />to get started.
-          </template>
-          <template v-else>
-            Enter your mobile number<br />to get started.
-          </template>
-        </template>
-        <template v-else>
-          Verify your number to see<br />which brands can reach you.
-        </template>
-      </h2>
-    </div>
+      <!-- headline + highlights -->
+      <div class="relative max-w-lg">
+        <p class="mb-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-foreground/70">
+          <span class="h-px w-8 bg-primary-foreground/40" />
+          Your number. Your choices.
+        </p>
+        <h1 class="font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-primary-foreground xl:text-5xl">
+          Take control of who can<br />reach you.
+        </h1>
+        <p class="mt-5 max-w-md text-base leading-relaxed text-primary-foreground/80">
+          One place to see who claims permission to contact you, decide how they may reach
+          you, and report anything you don't recognise.
+        </p>
 
-    <!-- Phone / OTP steps -->
-    <div class="flex-1 px-6 pt-8">
-      <Transition name="login-step" mode="out-in">
-        <div v-if="step === 'phone'" key="phone">
-          <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Mobile Number
-          </p>
-          <p class="mb-6 text-sm text-muted-foreground">
-            <template v-if="showPhoneConfirm">
-              We'll send a one-time password to this number.
-            </template>
-            <template v-else>
-              We'll send a one-time password to confirm your number.
-            </template>
-          </p>
+        <ul class="mt-8 space-y-3.5">
+          <li v-for="h in highlights" :key="h" class="flex items-start gap-3">
+            <span class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-primary-foreground/20">
+              <Check class="h-3 w-3 text-primary-foreground" />
+            </span>
+            <span class="text-sm leading-relaxed text-primary-foreground/90">{{ h }}</span>
+          </li>
+        </ul>
+      </div>
 
-          <!-- Prefilled from ?phone= — show number + change option -->
-          <div v-if="showPhoneConfirm">
-            <div
-              class="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-4 shadow-card"
-            >
-              <span class="font-display text-lg font-bold tabular-nums tracking-wide text-card-foreground">
-                {{ displayPhone }}
-              </span>
+      <!-- trust footer -->
+      <div class="relative flex items-center justify-between">
+        <p class="flex items-center gap-1.5 text-[11px] text-primary-foreground/70">
+          <ShieldCheck class="h-3.5 w-3.5" />
+          Protected under DPDPA 2023 &amp; TCCCPR
+        </p>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-primary-foreground/60">Powered by</span>
+          <img :src="tanlaLogo" alt="Tanla" class="h-3.5 brightness-0 invert" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT · sign-in form -->
+    <main class="relative flex flex-col bg-background">
+      <!-- top bar: mobile brand + back link -->
+      <div class="flex items-center justify-between px-6 pt-6 lg:px-10">
+        <div class="flex items-center gap-2.5 lg:hidden">
+          <div class="flex h-9 w-9 items-center justify-center rounded-full bg-primary">
+            <ConsentOsLogo class="h-5 w-5" color="#ffffff" />
+          </div>
+          <span class="font-display text-sm font-bold text-foreground">Consent OS</span>
+        </div>
+        <NuxtLink
+          to="/end-user"
+          class="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <ArrowLeft class="h-3.5 w-3.5" /> Back to site
+        </NuxtLink>
+      </div>
+
+      <!-- form -->
+      <div class="flex flex-1 items-center justify-center px-6 py-10 lg:px-10">
+        <div class="w-full max-w-sm">
+          <Transition name="login-step" mode="out-in">
+            <div v-if="step === 'phone'" key="phone">
+              <h2 class="font-display text-2xl font-bold tracking-tight text-foreground">
+                {{ showPhoneConfirm ? "Confirm your number" : "Enter your mobile number" }}
+              </h2>
+              <p class="mb-8 mt-2 text-sm text-muted-foreground">
+                <template v-if="showPhoneConfirm">
+                  We'll send a one-time password to this number.
+                </template>
+                <template v-else>
+                  We'll send a one-time password to confirm it's you.
+                </template>
+              </p>
+
+              <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Mobile number
+              </p>
+
+              <!-- Prefilled from ?phone= -->
+              <div v-if="showPhoneConfirm">
+                <div class="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-4 shadow-card">
+                  <span class="font-display text-lg font-bold tabular-nums tracking-wide text-card-foreground">
+                    {{ displayPhone }}
+                  </span>
+                  <button type="button" class="shrink-0 text-xs font-semibold text-primary" @click="startChangePhone">
+                    Change number
+                  </button>
+                </div>
+              </div>
+
+              <PhoneInput
+                v-else
+                v-model="phone"
+                autofocus
+                :error="!!phoneError"
+                :disabled="sending"
+                @submit="handleSendOtp"
+              />
+
+              <div v-if="phoneError" role="alert" class="mt-3 flex items-center gap-1.5 text-xs font-medium text-destructive">
+                <AlertCircle class="h-3.5 w-3.5 flex-shrink-0" />
+                <span>{{ phoneError }}</span>
+              </div>
+
               <button
-                type="button"
-                class="shrink-0 text-xs font-semibold text-primary"
-                @click="startChangePhone"
+                :disabled="!phoneValid || sending || bootstrapping"
+                class="hero-gradient mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-display text-sm font-bold text-primary-foreground shadow-card transition active:scale-[0.98] disabled:opacity-40"
+                @click="handleSendOtp"
               >
-                Change number
+                <span v-if="bootstrapping">Preparing…</span>
+                <span v-else-if="sending">Sending OTP…</span>
+                <span v-else>Send OTP</span>
               </button>
+
+              <div v-if="bootstrapError" role="alert" class="mt-3 flex items-center gap-1.5 text-xs font-medium text-destructive">
+                <AlertCircle class="h-3.5 w-3.5 flex-shrink-0" />
+                <span>{{ bootstrapError }}</span>
+              </div>
             </div>
-          </div>
 
-          <!-- No URL phone, or user chose to change -->
-          <PhoneInput
-            v-else
-            v-model="phone"
-            autofocus
-            :error="!!phoneError"
-            :disabled="sending"
-            @submit="handleSendOtp"
-          />
+            <div v-else key="otp">
+              <h2 class="font-display text-2xl font-bold tracking-tight text-foreground">Verify your number</h2>
+              <p class="mb-8 mt-2 text-sm text-muted-foreground">
+                Sent to
+                <span class="font-semibold text-card-foreground">+91 {{ maskedPhone }}</span>
+                <button class="ml-2 text-xs font-semibold text-primary" @click="handleEditPhone">Edit</button>
+              </p>
 
-          <div
-            v-if="phoneError"
-            role="alert"
-            class="mt-3 flex items-center justify-center gap-1.5 text-center text-xs font-medium text-destructive"
-          >
-            <AlertCircle class="h-3.5 w-3.5 flex-shrink-0" />
-            <span>{{ phoneError }}</span>
-          </div>
+              <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">One-time password</p>
+              <div class="mb-2">
+                <OtpInput v-model="otp" autofocus :error="!!otpError" @complete="handleVerify" />
+              </div>
 
-          <button
-            :disabled="!phoneValid || sending || bootstrapping"
-            class="hero-gradient mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl font-display text-sm font-bold text-primary-foreground shadow-card transition active:scale-[0.98] disabled:opacity-40"
-            @click="handleSendOtp"
-          >
-            <span v-if="bootstrapping">Preparing…</span>
-            <span v-else-if="sending">Sending OTP…</span>
-            <span v-else>Send OTP</span>
-          </button>
+              <div
+                v-if="otpError"
+                role="alert"
+                data-testid="otp-error"
+                class="mb-4 flex items-center gap-1.5 text-xs font-medium text-destructive"
+              >
+                <AlertCircle class="h-3.5 w-3.5 flex-shrink-0" />
+                <span>{{ otpError }}</span>
+              </div>
+              <div v-else class="mb-4" />
 
-          <div
-            v-if="bootstrapError"
-            role="alert"
-            class="mt-3 flex items-center justify-center gap-1.5 text-center text-xs font-medium text-destructive"
-          >
-            <AlertCircle class="h-3.5 w-3.5 flex-shrink-0" />
-            <span>{{ bootstrapError }}</span>
-          </div>
+              <button
+                :disabled="!otpFilled || verifying"
+                class="hero-gradient flex h-12 w-full items-center justify-center gap-2 rounded-xl font-display text-sm font-bold text-primary-foreground shadow-card transition active:scale-[0.98] disabled:opacity-40"
+                @click="handleVerify"
+              >
+                <span v-if="verifying">Verifying…</span>
+                <span v-else>Verify &amp; Login</span>
+              </button>
+
+              <button
+                class="mt-4 w-full text-center text-xs font-semibold transition-colors"
+                :class="canResend ? 'text-primary' : 'text-muted-foreground'"
+                :disabled="!canResend"
+                @click="handleResendOtp"
+              >
+                <span v-if="resendCooldown > 0">Resend OTP in {{ resendCooldown }}s</span>
+                <span v-else>Resend OTP</span>
+              </button>
+
+              <p class="mt-4 text-[11px] text-muted-foreground">
+                <template v-if="useMock">
+                  Demo: use OTP <span class="font-semibold text-card-foreground">{{ demoOtp }}</span>
+                  to sign in. Any other 6 digits show the error state.
+                </template>
+                <template v-else>
+                  Debug OTP <span class="font-semibold text-card-foreground">{{ demoOtp }}</span>
+                  when the API runs with <code class="text-[10px]">APP_DEBUG=true</code>.
+                </template>
+              </p>
+            </div>
+          </Transition>
         </div>
-
-        <div v-else key="otp">
-      <p class="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        Verify OTP
-      </p>
-      <p class="mb-6 text-sm text-muted-foreground">
-        Sent to
-        <span class="font-semibold text-card-foreground">+91 {{ maskedPhone }}</span>
-        <button
-          class="ml-2 text-xs font-semibold text-primary"
-          @click="handleEditPhone"
-        >
-          Edit
-        </button>
-      </p>
-
-      <div class="mb-2">
-        <OtpInput v-model="otp" autofocus :error="!!otpError" @complete="handleVerify" />
       </div>
 
-      <div
-        v-if="otpError"
-        role="alert"
-        data-testid="otp-error"
-        class="mb-4 flex items-center justify-center gap-1.5 text-center text-xs font-medium text-destructive"
-      >
-        <AlertCircle class="h-3.5 w-3.5 flex-shrink-0" />
-        <span>{{ otpError }}</span>
-      </div>
-      <div v-else class="mb-4" />
-
-      <button
-        :disabled="!otpFilled || verifying"
-        class="hero-gradient flex h-12 w-full items-center justify-center gap-2 rounded-xl font-display text-sm font-bold text-primary-foreground shadow-card transition active:scale-[0.98] disabled:opacity-40"
-        @click="handleVerify"
-      >
-        <span v-if="verifying">Verifying…</span>
-        <span v-else>Verify &amp; Login</span>
-      </button>
-
-      <button
-        class="mt-4 w-full text-center text-xs font-semibold transition-colors"
-        :class="canResend ? 'text-primary' : 'text-muted-foreground'"
-        :disabled="!canResend"
-        @click="handleResendOtp"
-      >
-        <span v-if="resendCooldown > 0">Resend OTP in {{ resendCooldown }}s</span>
-        <span v-else>Resend OTP</span>
-      </button>
-
-      <p class="mt-4 text-center text-[11px] text-muted-foreground">
-        <template v-if="useMock">
-          Demo: use OTP <span class="font-semibold text-card-foreground">{{ demoOtp }}</span>
-          to sign in. Any other 6 digits show the error state.
-        </template>
-        <template v-else>
-          Debug OTP <span class="font-semibold text-card-foreground">{{ demoOtp }}</span>
-          when the API runs with <code class="text-[10px]">APP_DEBUG=true</code>.
-        </template>
-      </p>
+      <!-- mobile trust footer -->
+      <div class="flex flex-col items-center gap-2 px-6 pb-8 lg:hidden">
+        <p class="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <ShieldCheck class="h-3 w-3" />
+          Protected under DPDPA 2023 &amp; TCCCPR
+        </p>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-muted-foreground/60">Powered by</span>
+          <img :src="tanlaLogo" alt="Tanla" class="h-3.5" />
         </div>
-      </Transition>
-    </div>
-
-    <!-- Footer -->
-    <div class="flex flex-col items-center gap-2 px-6 pb-8">
-      <p class="flex items-center gap-1 text-[10px] text-muted-foreground">
-        <ShieldCheck class="h-3 w-3" />
-        Protected under DPDPA 2023 &amp; TCCCPR
-      </p>
-      <div class="flex items-center gap-1.5">
-        <span class="text-[10px] text-muted-foreground/60">Powered by</span>
-        <img :src="tanlaLogo" alt="Tanla" class="h-3.5" />
       </div>
-    </div>
+    </main>
   </div>
 </template>
 

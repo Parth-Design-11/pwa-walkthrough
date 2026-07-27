@@ -12,7 +12,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   if (!to.meta.public && !auth.loggedIn) {
-    return navigateTo("/login");
+    return navigateTo({ path: "/login", query: { redirect: to.fullPath } });
   }
 
   if (to.path === "/login" && auth.loggedIn) {
